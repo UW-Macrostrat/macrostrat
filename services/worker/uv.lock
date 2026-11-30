@@ -1245,7 +1245,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-worker"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "celery", extra = ["redis"] },

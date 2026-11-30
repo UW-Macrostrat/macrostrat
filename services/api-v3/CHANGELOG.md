@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-11-30
+
+- Management tasks run on `macrostrat.task_runner` from PyPI; the run ledger moved to `py-modules/task-ledger`.
+
 ## [3.3.0] - 2026-11-20
 
 - Admin-only `/usage-stats` routes: harvester status, and tile requests, referrers, cache outcomes, layers and per-map views over time

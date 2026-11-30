@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
+- The counted request hosts are set by `USAGE_STATS_TILE_HOSTS` and `USAGE_STATS_API_HOSTS`, so an instance can count its own traffic
+
 ## [1.0.0] - 2026-11-20
 
 - The image carries its build in `MACROSTRAT_*` environment variables

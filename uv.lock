@@ -147,7 +147,7 @@ wheels = [
 
 [[package]]
 name = "api"
-version = "3.3.0"
+version = "3.3.1"
 source = { editable = "services/api-v3" }
 dependencies = [
     { name = "aiohttp" },
@@ -1935,7 +1935,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-worker"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "services/worker" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
