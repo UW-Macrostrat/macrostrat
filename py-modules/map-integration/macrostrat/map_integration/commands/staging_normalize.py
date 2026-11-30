@@ -2153,7 +2153,7 @@ def _age_reader(db):
 
 
 def review_ages(
-    db, target: TableTarget, dry_run: bool = False, auto: bool = True
+    db, target: TableTarget, dry_run: bool = False, auto: bool = True, ask: bool = True
 ) -> None:
     """Set b_interval, t_interval and `age` on each map unit whose polygons
     lack an interval: by itself where the unit's own text gives its age, and
@@ -2171,7 +2171,8 @@ def review_ages(
     the unit's polygons instead, for unmapped or unnamed ones; `skip` (or `q`)
     moves on to the next map. Each unit is
     shown as its first polygon's whole row, and written and committed once
-    confirmed, so stopping keeps what is done.
+    confirmed, so stopping keeps what is done. Without `ask`, the units left
+    are counted, not asked about: for a run that must not stop.
     """
     existing = get_existing_columns(target)
     missing = {"_pkid", "b_interval", "t_interval"} - existing
@@ -2271,6 +2272,13 @@ def review_ages(
                 f"\n[green]{automatic} polygon(s) given an age by itself[/green]"
             )
             return
+    if not ask:
+        console.print(
+            f"\n[green]{automatic} polygon(s) given an age by itself[/green]; "
+            f"[yellow]{sum(len(u.ids) for u in units)} polygon(s) in {len(units)} "
+            "unit(s) left without one[/yellow]"
+        )
+        return
 
     # Every column but the geometry, as text, for showing a polygon's row.
     shown_columns = [
@@ -3818,6 +3826,11 @@ def normalize_calculate_age(
         help="Answer the units whose own age or name gives their age, "
         "misspelt or in years, without asking.",
     ),
+    ask: bool = Option(
+        True,
+        "--ask/--no-ask",
+        help="Ask for the age of each unit left. --no-ask only counts them.",
+    ),
 ):
     """
     Give the polygons with no b_interval or t_interval an age, one map unit at
@@ -3827,7 +3840,7 @@ def normalize_calculate_age(
     interval ids). Select maps before the command:
     normalize --slug 'arizona-%' --since 2026-11-17 calculate-age
     """
-    review_ages(get_database(), target, dry_run=dry_run, auto=auto)
+    review_ages(get_database(), target, dry_run=dry_run, auto=auto, ask=ask)
 
 
 @normalize_cli.command("copy-age")
