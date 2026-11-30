@@ -797,7 +797,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.5.1"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -810,14 +810,14 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/df/f0/c210222627ebafe670c1cc53aff173ad6b7ddf40ba6b59d1e0d9958e1281/macrostrat_raster_index-0.5.1.tar.gz", hash = "sha256:7fbeaeabb347f5a7bc9e5c082edb1c89c70bba0f91ccf304199b02b0411090d8", size = 45566, upload-time = "2026-11-18T21:03:29.178Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4c/80/ba7cf2667997b1c5b178edef2b4d947747e38e9370afc626bf24084f8f4b/macrostrat_raster_index-0.6.1.tar.gz", hash = "sha256:aec132671bee95040813b0952de0819f6c26de95a3ac54dcedbaf26fed56a33a", size = 46776, upload-time = "2026-11-25T20:17:11.621Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/78/ea6868afcbf5a128ed3b51b8fdeb2000e0c574041b751adb4551f9fc6a62/macrostrat_raster_index-0.5.1-py3-none-any.whl", hash = "sha256:3731bfdfe5caa3367bc75c8ec308c859dc44976a09b51c42fcddb31dccf221ec", size = 53228, upload-time = "2026-11-18T21:03:28.239Z" },
+    { url = "https://files.pythonhosted.org/packages/58/8b/0028dee362bde8960f7cdd48ec3007401c19a2b8f43e7e3b67f99ade5e45/macrostrat_raster_index-0.6.1-py3-none-any.whl", hash = "sha256:4961b52d6964b89f0718b7cef4926a15d54eda0766b7ad02d79fffbcc0a10241", size = 54504, upload-time = "2026-11-25T20:17:10.598Z" },
 ]
 
 [[package]]
 name = "macrostrat-raster-layers"
-version = "0.4.2"
+version = "0.4.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -829,9 +829,9 @@ dependencies = [
     { name = "titiler-core" },
     { name = "titiler-mosaic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8f/52/7b5e89dbca8bf0542901f953d19a3fedc0f57a499717c39459eeb58047c8/macrostrat_raster_layers-0.4.2.tar.gz", hash = "sha256:28e6ecec4e6792b38a0ea2cbfda0beefc254214265905d52533d6bb27cca4afb", size = 19458, upload-time = "2026-11-18T21:03:31.521Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cb/fb/d1bc0ded7cb0b3dc8cf893e4ec99fba66dd87bfbdd451a904b6830aeb002/macrostrat_raster_layers-0.4.4.tar.gz", hash = "sha256:26c87f222c6f7428dc4619821d37c7d4642abd2caf8d325e3499f47a1d67fcfe", size = 19458, upload-time = "2026-11-25T20:17:13.669Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/54/195d324e4dd9ab104b0d622b82f188d06baa6b1718aa071552d3bcef8535/macrostrat_raster_layers-0.4.2-py3-none-any.whl", hash = "sha256:bfcfebd07d10b802da32591d8cf126b2a79632926f444c88d648e1fe3aeec32b", size = 22619, upload-time = "2026-11-18T21:03:30.51Z" },
+    { url = "https://files.pythonhosted.org/packages/81/fe/a65359c09a6098e596bc789c87d9a630ce976ac81ed8e11e401e138f07e5/macrostrat_raster_layers-0.4.4-py3-none-any.whl", hash = "sha256:1419190022fde1035d1299fb64a3548ae57ee9107ad4066bebf0621d0e3b4488", size = 22618, upload-time = "2026-11-25T20:17:12.708Z" },
 ]
 
 [[package]]
