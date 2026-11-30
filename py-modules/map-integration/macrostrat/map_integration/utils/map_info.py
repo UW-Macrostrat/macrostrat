@@ -154,7 +154,9 @@ def resolve_maps(
         )
         result = [m for m in result if m.id in matching_ids]
         if not result:
-            raise MacrostratError(f"--since {since:%Y-%m-%d} left no maps in the selection")
+            raise MacrostratError(
+                f"--since {since:%Y-%m-%d} left no maps in the selection"
+            )
 
     if unfinalized:
         finalized = set(

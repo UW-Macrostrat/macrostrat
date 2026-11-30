@@ -75,7 +75,12 @@ def for_each_map(
     """
     db = get_database()
     maps = resolve_maps(
-        db, selectors, exclude=exclude, state=state, since=since, unfinalized=unfinalized
+        db,
+        selectors,
+        exclude=exclude,
+        state=state,
+        since=since,
+        unfinalized=unfinalized,
     )
     many = len(maps) > 1
     if many:
@@ -234,7 +239,9 @@ def preflight_command(
             )
         )
         for f in findings:
-            mark = "[red]blocks insert[/red]" if f.blocks else "[yellow]warning[/yellow]"
+            mark = (
+                "[red]blocks insert[/red]" if f.blocks else "[yellow]warning[/yellow]"
+            )
             count = f" {f.count:,}" if f.count else ""
             print(f"  {mark} {f.table} {f.check}{count} [dim]{escape(f.detail)}[/dim]")
         if blocks := [
@@ -278,11 +285,27 @@ def preflight_command(
         with Path(out).open("w", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(
-                ["slug", "table", "source_layer", "check", "count", "detail", "blocks_insert"]
+                [
+                    "slug",
+                    "table",
+                    "source_layer",
+                    "check",
+                    "count",
+                    "detail",
+                    "blocks_insert",
+                ]
             )
             for x in everything:
                 writer.writerow(
-                    [x.slug, x.table, x.source_layer, x.check, x.count, x.detail, x.blocks]
+                    [
+                        x.slug,
+                        x.table,
+                        x.source_layer,
+                        x.check,
+                        x.count,
+                        x.detail,
+                        x.blocks,
+                    ]
                 )
         print(f"{len(everything):,} row(s) -> {out}")
     if blocked:

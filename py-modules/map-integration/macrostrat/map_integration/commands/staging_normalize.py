@@ -4542,7 +4542,9 @@ def normalize_review_layers(
                     + (f" [yellow]({layer.flag})[/yellow]" if layer.flag else "")
                 )
                 for column, n, detail in layer.columns:
-                    console.print(f"          {column:<28} {n:>7,}  [dim]{escape(detail)}[/dim]")
+                    console.print(
+                        f"          {column:<28} {n:>7,}  [dim]{escape(detail)}[/dim]"
+                    )
                     rows.append([slug, kind, layer.name, layer.flag, column, n, detail])
                 if layer.flag:
                     flagged.append((slug, kind, layer))
@@ -4554,7 +4556,17 @@ def normalize_review_layers(
     if out is not None:
         with Path(out).open("w", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["slug", "table", "source_layer", "flag", "column", "features", "detail"])
+            writer.writerow(
+                [
+                    "slug",
+                    "table",
+                    "source_layer",
+                    "flag",
+                    "column",
+                    "features",
+                    "detail",
+                ]
+            )
             writer.writerows(rows)
         console.print(f"\n{len(rows):,} row(s) -> {out}")
     if not flagged:
