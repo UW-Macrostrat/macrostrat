@@ -1,3 +1,0 @@
-"""
-Sync Rockd data files
-"""
