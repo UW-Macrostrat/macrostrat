@@ -33,7 +33,6 @@ from .subsystems.paleogeography import (
     build_paleogeography_subsystem,
 )
 from .subsystems.rebuild import cli as rebuild_cli
-from .subsystems.rockd import cli as rockd_cli
 from .utils import run_user_command_if_provided
 from .v1_entrypoint import v1_cli
 
@@ -59,14 +58,9 @@ app.subsystems = SubsystemManager()
 
 
 settings = app.settings
-rockd_url = settings.get("ROCKD_DATABASE") or settings.get("rockd_database")
-if rockd_url and "ROCKD_DATABASE" not in environ:
-    environ["ROCKD_DATABASE"] = rockd_url
-
 # Patch to ensure weird out-of-order loading still works.
 db_subsystem.app = app
 app.subsystems.add(db_subsystem)
-# app.subsystems.add(rockd_subsystem)
 
 _env_text = app.settings.env
 if _env_text is None:
@@ -140,13 +134,6 @@ main.add_typer(
     name="database",
     short_help="Database utilities",
     aliases=["db"],
-)
-
-main.add_typer(
-    rockd_cli,
-    name="rockd-db",  # command group name
-    short_help="Rockd database",  # shows in --help
-    rich_help_panel="Subsystems",
 )
 
 main.add_typer(
