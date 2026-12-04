@@ -1,7 +1,6 @@
 import asyncio
 import os
 import time
-from os import environ
 from pathlib import Path
 from sys import exit, stderr, stdin, stdout
 from typing import Any, Callable, Iterable
@@ -30,10 +29,13 @@ from macrostrat.core.database import (
 )
 from macrostrat.database import Database, reset_sequence
 from macrostrat.database.query import get_sql_files
-from macrostrat.database.transfer import pg_dump_to_file, pg_restore_from_file
+from macrostrat.database.transfer import (
+    pg_dump_to_file,
+    pg_restore_from_file,
+    postgres_tool,
+)
 from macrostrat.database.transfer.utils import raw_database_url
 from macrostrat.utils import get_logger
-from macrostrat.utils.shell import run
 
 from ...core.safety import require_write_access, writes
 from ..subsystems.base import MacrostratSubsystem
@@ -42,7 +44,7 @@ from ._legacy import get_db
 # NOTE: right now, this is quite implicit.
 from .load_csv import load_csv_command
 from .load_geo import load_geo
-from .utils import engine_for_db_name, libpq_environment, setup_postgrest_access
+from .utils import engine_for_db_name, setup_postgrest_access
 
 log = get_logger(__name__)
 
@@ -257,20 +259,16 @@ def psql(
     # The URL never becomes a string: libpq reads the parts from the environment.
     url = settings.database_url(current_database_role())
 
-    pg_env = libpq_environment(url, settings.get("docker_localhost", "localhost"))
-    env = dict(environ)
-    env.update(pg_env)
-
-    flags = ["-i", "--rm", "--network", "host"]
-    for name in pg_env:
-        flags += ["-e", name]
-    if stdin.isatty():
-        flags.append("-t")
-    flags += _local_file_flags(ctx.args)
-
-    db_container = settings.get("pg_database_container", "postgres:15")
-
-    run("docker", "run", *flags, db_container, "psql", *ctx.args, env=env)
+    flags = ["-t"] if stdin.isatty() else []
+    command = postgres_tool(
+        url,
+        "psql",
+        ctx.args,
+        image=settings.get("pg_database_container", "postgres:15"),
+        docker_localhost=settings.get("docker_localhost", "localhost"),
+        flags=[*flags, *_local_file_flags(ctx.args)],
+    )
+    raise typer.Exit(command.run())
 
 
 @db_app.command(

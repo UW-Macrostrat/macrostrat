@@ -6,9 +6,7 @@ container, with the same arguments; the data passes through this machine.
 """
 
 import asyncio
-import shlex
 from dataclasses import dataclass, field
-from os import environ
 from typing import TYPE_CHECKING
 
 from click import ClickException
@@ -16,19 +14,11 @@ from rich import print
 from sqlalchemy.engine.url import URL
 from typer import Argument, Option, echo
 
-from macrostrat.app_frame.secrets import REDACTED
 from macrostrat.core.connections import DatabaseRole
-from macrostrat.database.transfer.stream_utils import (
-    print_stdout,
-    print_stream_progress,
-)
-
-from .utils import libpq_environment
+from macrostrat.database.transfer import ToolCommand, pipe, postgres_tool
 
 if TYPE_CHECKING:
     from macrostrat.core.plugins import HostContext
-
-Command = tuple[list[str], dict[str, str]]
 
 
 @dataclass
@@ -57,58 +47,20 @@ class LocalCopy:
         # Without a database, pg_restore writes SQL to stdout instead.
         return [*args, "--dbname", self.destination.database]
 
-    def _container(self, url: URL, tool: str, args: list[str]) -> Command:
-        env = libpq_environment(url, self.docker_localhost)
-        # As `macrostrat.database.transfer` runs these tools.
-        cmd = ["docker", "run", "-i", "--rm", "--network", "host"]
-        cmd += ["--attach", "stdin", "--attach", "stdout", "--attach", "stderr"]
-        cmd += ["--log-driver", "none"]
-        for name in env:
-            cmd += ["-e", name]
-        return [*cmd, self.image, tool, *args], env
+    def _tool(self, url: URL, tool: str, args: list[str]) -> ToolCommand:
+        return postgres_tool(
+            url, tool, args, image=self.image, docker_localhost=self.docker_localhost
+        )
 
-    def dump(self) -> Command:
-        return self._container(self.source, "pg_dump", self.dump_args())
+    def dump(self) -> ToolCommand:
+        return self._tool(self.source, "pg_dump", self.dump_args())
 
-    def restore(self) -> Command:
-        return self._container(self.destination, "pg_restore", self.restore_args())
+    def restore(self) -> ToolCommand:
+        return self._tool(self.destination, "pg_restore", self.restore_args())
 
     async def run(self) -> bool:
         """Pipe the dump into the restore; whether both succeeded."""
-        (dump_cmd, dump_env), (restore_cmd, restore_env) = self.dump(), self.restore()
-        dump = await asyncio.create_subprocess_exec(
-            *dump_cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env={**environ, **dump_env},
-        )
-        restore = await asyncio.create_subprocess_exec(
-            *restore_cmd,
-            stdin=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env={**environ, **restore_env},
-        )
-        try:
-            await asyncio.gather(
-                print_stream_progress(dump.stdout, restore.stdin, prefix="Copied"),
-                print_stdout(dump.stderr),
-                print_stdout(restore.stderr),
-            )
-            return (await dump.wait(), await restore.wait()) == (0, 0)
-        except asyncio.CancelledError:
-            # `docker run` forwards SIGTERM, so pg_restore rolls back.
-            for proc in (dump, restore):
-                if proc.returncode is None:
-                    proc.terminate()
-                    await proc.wait()
-            raise
-
-
-def describe(command: Command) -> str:
-    """A command and the connection it is given, without the password."""
-    cmd, env = command
-    shown = {k: REDACTED if k == "PGPASSWORD" else v for k, v in env.items()}
-    return " ".join([*(f"{k}={v}" for k, v in shown.items()), shlex.join(cmd)])
+        return await pipe(self.dump(), self.restore())
 
 
 def _url(settings, env: str, role: DatabaseRole, database: str) -> URL:
@@ -194,7 +146,7 @@ def copy_command(host: "HostContext"):
         )
 
         if dry_run:
-            echo(f"{describe(spec.dump())} \\\n  | {describe(spec.restore())}")
+            echo(f"{spec.dump().describe()} \\\n  | {spec.restore().describe()}")
             return
 
         try:

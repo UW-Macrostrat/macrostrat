@@ -23,32 +23,22 @@ otherwise identical.
 """
 
 from pytest import fixture, mark
-from results.dbdiff import Migration as DiffMigration
 
 from macrostrat.database import Database
 from macrostrat.database.utils import template_database
 from macrostrat.schema.app import temporary_database_cluster
 from macrostrat.schema.chunks import chunks_for_environment
 from macrostrat.schema_management.chunks.composer import build_schema
-from macrostrat.schema_management.plan import get_all_schemas, get_inspector
-from macrostrat.schema_management.plan.changes import _results_db as _get_results_db
+from macrostrat.schema_management.plan import plan_changes
 
 _EXCLUDED_SCHEMAS = ["sources", "tiger", "tiger_data"]
 _ENV = "development"
 
 
 def _plan(from_db, target_db) -> list[str]:
-    """Statements to turn ``from_db`` into ``target_db`` — the same machinery as
-    the ``macrostrat schema plan`` command."""
-    schemas = get_all_schemas(target_db, excluded_schemas=_EXCLUDED_SCHEMAS)
-    r_from = _get_results_db(from_db)
-    r_target = _get_results_db(target_db)
-
-    m = DiffMigration(get_inspector(r_from, schemas), get_inspector(r_target, schemas))
-    m.changes.ignore_extension_versions = True
-    m.set_safety(False)
-    m.add_all_changes(privileges=True)
-    return list(m.statements)
+    """Statements to turn ``from_db`` into ``target_db``, as ``macrostrat schema plan``
+    computes them."""
+    return plan_changes(from_db, target_db, excluded_schemas=_EXCLUDED_SCHEMAS)
 
 
 @fixture(scope="module")
