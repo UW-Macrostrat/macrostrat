@@ -4355,6 +4355,334 @@ def normalize_copy_point_type(
         console.print("[green]Finished copy-point-type[/green]")
 
 
+@normalize_cli.command("store-types")
+@for_each("lines", "points")
+def normalize_store_types(
+    target: TableTarget,
+    temp: str = Option(
+        ...,
+        "--temp",
+        help="Name of the type tables: temp.<name>_line_types and "
+        "temp.<name>_point_types, e.g. new_az",
+    ),
+    dry_run: bool = Option(False, "--dry-run", help="Preview only"),
+):
+    """
+    Gather the maps' distinct line `type` and `point_type` values, each with
+    the `descrip` it appears with, into temp.<name>_line_types (orig_line_type,
+    descrip) and temp.<name>_point_types (orig_point_type, descrip) for
+    classification, creating the tables if needed. A generic type ("not
+    assigned", "notes") can then be classified from its descrip. Pairs already
+    there are kept, classified or not.
+    """
+    store_types(get_database(), target, temp, dry_run=dry_run)
+
+
+@normalize_cli.command("apply-types")
+@for_each("lines", "points")
+def normalize_apply_types(
+    target: TableTarget,
+    temp: str = Option(
+        ...,
+        "--temp",
+        help="Name of the type tables, as given to store-types, e.g. new_az",
+    ),
+    dry_run: bool = Option(False, "--dry-run", help="Preview only"),
+):
+    """
+    Write the classified types in temp.<name>_line_types and
+    temp.<name>_point_types back onto the maps: line_type (and certainty, where
+    set) into the lines' type (and certainty), point_type into the points'
+    point_type. A line keeps its own certainty where the table's is blank.
+    Rows match on both the original type and descrip, as
+    store-types gathered them. Classified types not yet in maps.line_type or
+    maps.point_type are added to them first. Rows whose pair has no
+    classification are set omit = true.
+    """
+    apply_types(get_database(), target, temp, dry_run=dry_run)
+
+
+@dataclass(frozen=True)
+class TypeTable:
+    """A layer's type table, temp.<name>_<suffix>: the staging column's original
+    values in `key`, each with the row's `descrip` ('' for none), and their
+    classification in `value`, which belongs to the maps.<lexicon> vocabulary."""
+
+    column: str
+    suffix: str
+    key: str
+    value: str
+    lexicon: str
+    columns: SQL
+    #: The staging columns apply-types sets, and the rows it sets them on.
+    assign: SQL
+    mapped: SQL
+
+
+TYPE_TABLES = {
+    "lines": TypeTable(
+        column="type",
+        suffix="line_types",
+        key="orig_line_type",
+        value="line_type",
+        lexicon="line_type",
+        columns=SQL(
+            "orig_line_type text NOT NULL, descrip text NOT NULL DEFAULT '', "
+            "line_type varchar(100), certainty text, "
+            "PRIMARY KEY (orig_line_type, descrip)"
+        ),
+        assign=SQL(
+            "type = coalesce(t.line_type, s.type), "
+            "certainty = coalesce(t.certainty, s.certainty)"
+        ),
+        mapped=SQL("(t.line_type IS NOT NULL OR t.certainty IS NOT NULL)"),
+    ),
+    "points": TypeTable(
+        column="point_type",
+        suffix="point_types",
+        key="orig_point_type",
+        value="point_type",
+        lexicon="point_type",
+        columns=SQL(
+            "orig_point_type text NOT NULL, descrip text NOT NULL DEFAULT '', "
+            "point_type varchar(100), PRIMARY KEY (orig_point_type, descrip)"
+        ),
+        assign=SQL("point_type = t.point_type"),
+        mapped=SQL("t.point_type IS NOT NULL"),
+    ),
+}
+
+
+def store_types(db, target: TableTarget, name: str, dry_run: bool = False):
+    """Add a staging table's distinct, not-yet-stored (type, descrip) pairs to
+    its layer's type table, creating the table if it does not exist."""
+    t = _type_target(db, target, name)
+    if t is None:
+        return
+    spec, params, temp = t.spec, t.params, t.temp
+    if t.exists:
+        n = db.run_query(
+            """
+            SELECT count(*) FROM (
+              SELECT DISTINCT CAST(s.{column} AS text), {descrip} FROM {table} s
+              WHERE nullif(trim(CAST(s.{column} AS text)), '') IS NOT NULL
+                AND coalesce(s.omit, false) = false
+                AND NOT EXISTS (SELECT 1 FROM {temp} t WHERE t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip})
+            ) new
+            """,
+            params,
+        ).scalar()
+    else:
+        n = db.run_query(
+            """
+            SELECT count(*) FROM (
+              SELECT DISTINCT CAST(s.{column} AS text), {descrip} FROM {table} s
+              WHERE nullif(trim(CAST(s.{column} AS text)), '') IS NOT NULL
+                AND coalesce(s.omit, false) = false
+            ) new
+            """,
+            params,
+        ).scalar()
+    console.print(f"{n} new ({spec.column}, descrip) pair(s) for {temp}")
+    if dry_run:
+        if not t.exists:
+            console.print(f"[dim]{temp} does not exist yet; it would be created[/dim]")
+        console.print("[green]Dry run only; no changes applied[/green]")
+        return
+    if not t.exists:
+        db.run_sql(
+            "CREATE TABLE {temp} ({columns})",
+            dict(params, columns=spec.columns),
+            raise_errors=True,
+        )
+        console.print(f"[green]Created {temp}[/green]")
+    if n:
+        db.run_sql(
+            """
+            INSERT INTO {temp} ({key}, descrip)
+            SELECT DISTINCT CAST(s.{column} AS text), {descrip} FROM {table} s
+            WHERE nullif(trim(CAST(s.{column} AS text)), '') IS NOT NULL
+              AND coalesce(s.omit, false) = false
+            ON CONFLICT ({key}, descrip) DO NOTHING
+            """,
+            params,
+            raise_errors=True,
+        )
+
+
+def apply_types(db, target: TableTarget, name: str, dry_run: bool = False):
+    """Add a staging table's classified types to the lexicon, then write them
+    over its type column.
+
+    Rows whose pair is left unclassified are omitted. The lexicon and the omit
+    go first: every statement matches on the original values, which the update
+    replaces, and a replaced value could otherwise match an unclassified pair.
+    Rows match on type and descrip together, so a generic type classified
+    differently per descrip gets each row its own."""
+    t = _type_target(db, target, name)
+    if t is None:
+        return
+    spec, temp = t.spec, t.temp
+    if not t.exists:
+        raise ValueError(f"{temp} does not exist; run store-types first")
+    params = t.params | dict(
+        lexicon=Identifier("maps", spec.lexicon), mapped=spec.mapped
+    )
+
+    new_types = (
+        db.run_query(
+            """
+        SELECT DISTINCT t.{value} FROM {table} s
+        JOIN {temp} t ON t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+        WHERE coalesce(s.omit, false) = false
+          AND nullif(trim(t.{value}), '') IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM {lexicon} l WHERE l.id = t.{value})
+        ORDER BY 1
+        """,
+            params,
+        )
+        .scalars()
+        .all()
+    )
+    n = db.run_query(
+        """
+        SELECT count(*) FROM {table} s
+        JOIN {temp} t ON t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+        WHERE coalesce(s.omit, false) = false AND {mapped}
+        """,
+        params,
+    ).scalar()
+    console.print(f"{n} row(s) with a classified {spec.column} in {temp}")
+    if target.layer == "lines" and "certainty" in t.columns:
+        n_certainty = db.run_query(
+            """
+            SELECT count(*) FROM {table} s
+            JOIN {temp} t ON t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+            WHERE coalesce(s.omit, false) = false AND t.certainty IS NOT NULL
+            """,
+            params,
+        ).scalar()
+        console.print(f"{n_certainty} of them take the certainty in {temp}")
+    n_omit = db.run_query(
+        """
+        SELECT count(*) FROM {table} s
+        JOIN {temp} t ON t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+        WHERE coalesce(s.omit, false) = false AND NOT {mapped}
+        """,
+        params,
+    ).scalar()
+    console.print(f"{n_omit} row(s) left unclassified in {temp}, to omit")
+    if new_types:
+        console.print(
+            f"{len(new_types)} new type(s) for maps.{spec.lexicon}: "
+            + ", ".join(escape(t) for t in new_types)
+        )
+    if dry_run:
+        console.print("[green]Dry run only; no changes applied[/green]")
+        return
+    if new_types:
+        db.run_sql(
+            """
+            INSERT INTO {lexicon} (id)
+            SELECT DISTINCT t.{value} FROM {table} s
+            JOIN {temp} t ON t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+            WHERE coalesce(s.omit, false) = false
+              AND nullif(trim(t.{value}), '') IS NOT NULL
+            ON CONFLICT (id) DO NOTHING
+            """,
+            params,
+            raise_errors=True,
+        )
+    if n_omit:
+        db.run_sql(
+            """
+            UPDATE {table} s SET omit = true FROM {temp} t
+            WHERE t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+              AND coalesce(s.omit, false) = false AND NOT {mapped}
+            """,
+            params,
+            raise_errors=True,
+        )
+    if n:
+        assign = spec.assign
+        if target.layer == "lines" and "certainty" not in t.columns:
+            assign = SQL("type = coalesce(t.line_type, s.type)")
+        db.run_sql(
+            """
+            UPDATE {table} s SET {assign} FROM {temp} t
+            WHERE t.{key} = CAST(s.{column} AS text) AND t.descrip = {descrip}
+              AND coalesce(s.omit, false) = false AND {mapped}
+            """,
+            dict(params, assign=assign),
+            raise_errors=True,
+        )
+
+
+@dataclass
+class _TypeTarget:
+    """One staging table's side of a type table: the SQL names, whether the type
+    table exists yet, and the staging table's columns."""
+
+    spec: TypeTable
+    temp: str
+    params: dict
+    exists: bool
+    columns: set[str]
+
+
+def _type_target(db, target: TableTarget, name: str) -> Optional[_TypeTarget]:
+    """None, reported, when the map has no such staging table or it has no type
+    column."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        raise ValueError(f"--temp must be lowercase letters, digits and _: {name!r}")
+    spec = TYPE_TABLES[target.layer]
+    staged = f"{target.schema}.{target.table}"
+    if not db.run_query("SELECT to_regclass(:t) IS NOT NULL", dict(t=staged)).scalar():
+        console.print(f"[dim]No {staged}; skipped[/dim]")
+        return None
+    columns = get_existing_columns(target)
+    if spec.column not in columns:
+        console.print(f"[yellow]No {spec.column} column; skipped[/yellow]")
+        return None
+    temp = f"temp.{name}_{spec.suffix}"
+    exists = db.run_query(
+        "SELECT to_regclass(:name) IS NOT NULL", dict(name=temp)
+    ).scalar()
+    if (
+        exists
+        and not db.run_query(
+            """
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'temp' AND table_name = :table AND column_name = 'descrip'
+        """,
+            dict(table=f"{name}_{spec.suffix}"),
+        ).scalar()
+    ):
+        raise ValueError(
+            f"{temp} predates the descrip key; drop it and rerun store-types"
+        )
+    # '' rather than NULL, so the pair can be the type table's primary key.
+    descrip = (
+        SQL("coalesce(CAST(s.descrip AS text), '')")
+        if "descrip" in columns
+        else SQL("''")
+    )
+    return _TypeTarget(
+        spec=spec,
+        temp=temp,
+        params=dict(
+            table=target.fq_identifier,
+            temp=Identifier("temp", f"{name}_{spec.suffix}"),
+            column=Identifier(spec.column),
+            key=Identifier(spec.key),
+            value=Identifier(spec.value),
+            descrip=descrip,
+        ),
+        exists=exists,
+        columns=columns,
+    )
+
+
 @normalize_cli.command("null-column")
 @for_each("polygons", "lines", "points")
 def normalize_null_column(
