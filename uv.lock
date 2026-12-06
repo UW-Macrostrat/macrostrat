@@ -1164,7 +1164,7 @@ redis = [
 
 [[package]]
 name = "macrostrat-app-frame"
-version = "3.2.0"
+version = "3.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-utils" },
@@ -1174,9 +1174,9 @@ dependencies = [
     { name = "toposort" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/15/49/ea3194ac6c98d15f29732d74f3b85fb5cc92a84824e7ed174bd856e7ea0a/macrostrat_app_frame-3.2.0.tar.gz", hash = "sha256:c6bc30a37b39114830436928a5eb4dc3e663c6aa225ddab3734e063c2a48cafe", size = 46179, upload-time = "2026-11-17T10:32:46.479Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/cf/91aa79efa9231215b973d954728b80c4b984a6a17c7a5a3c23059817068b/macrostrat_app_frame-3.3.0.tar.gz", hash = "sha256:c03ee621ff934bd0b7b3caa4111973437158093fb91d7834a1bf3f31a5bb4acf", size = 47548, upload-time = "2026-12-02T09:26:37.419Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3e/e4/b838b10fa83881a2b255c2ff9f122cf2fbb482c28eb718036891d63993df/macrostrat_app_frame-3.2.0-py3-none-any.whl", hash = "sha256:5340737d62c57ec6e10bc70bb02e8dd77d9711fcee80b1a0d985efa5380260e5", size = 57367, upload-time = "2026-11-17T10:32:45.426Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/56/ff393e44dc4b2bb79597ffaa741ee509a34dbb9f848bfcea245297f705eb/macrostrat_app_frame-3.3.0-py3-none-any.whl", hash = "sha256:b219aa20841971e301d176fd19b757779edd1a5e2d19be45069322de5f794f5b", size = 58788, upload-time = "2026-12-02T09:26:36.429Z" },
 ]
 
 [[package]]
@@ -1268,7 +1268,7 @@ requires-dist = [
     { name = "macrostrat-app-frame", specifier = ">=3.2.0,<4" },
     { name = "macrostrat-column-ingestion", editable = "py-modules/column-ingestion" },
     { name = "macrostrat-core", editable = "py-modules/core" },
-    { name = "macrostrat-database", specifier = ">=4.0.1,<5" },
+    { name = "macrostrat-database", specifier = ">=4.8.0,<5" },
     { name = "macrostrat-integrations", editable = "py-modules/integrations" },
     { name = "macrostrat-loader-utils", editable = "py-modules/loader-utils" },
     { name = "macrostrat-map-integration", editable = "py-modules/map-integration" },
@@ -1388,7 +1388,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.7.0"
+version = "4.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1402,9 +1402,9 @@ dependencies = [
     { name = "sqlalchemy-utils" },
     { name = "sqlparse" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bd/c5/4ca3cf28eba6eefbd6be68b7562c3fd08f312cf4cc74e580e25bfc8fb785/macrostrat_database-4.7.0.tar.gz", hash = "sha256:447cab4bb0aaf8e9376ebb9d85e4423871a5306dc7c3a1b51082bcfa16593083", size = 29189, upload-time = "2026-09-23T19:21:50.559Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/e1/6c5a3f10b7bc45b587f47ab376a59120f7911cbcbcc608a8bb06f77692fa/macrostrat_database-4.8.0.tar.gz", hash = "sha256:f2a16c1dc44843f0e3bfe2fb439703852f8bb46eee8657030e06c98eee859c0f", size = 36351, upload-time = "2026-12-02T09:26:39.632Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/33/1a0a05e2ee44a093794ace321f931e14e23726b4689ae77929294d19af26/macrostrat_database-4.7.0-py3-none-any.whl", hash = "sha256:15edca9851a27b8436338317b9b905fbd390f95e19f6dc91a00559ccbd0a9191", size = 36740, upload-time = "2026-09-23T19:21:49.505Z" },
+    { url = "https://files.pythonhosted.org/packages/af/aa/0c125eaf5cda7d54a0b2988adc63a2ae0593c65ec25dfcc209958f966c18/macrostrat_database-4.8.0-py3-none-any.whl", hash = "sha256:fbe3902fd8b52e6faa167699c51d241678b1c353820214c76f8fb42407e00b5a", size = 43532, upload-time = "2026-12-02T09:26:38.757Z" },
 ]
 
 [[package]]
@@ -1778,7 +1778,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-schema-management"
-version = "2.0.0"
+version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1794,9 +1794,9 @@ dependencies = [
     { name = "testcontainers" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/28/715a93c0f564b6ceefbedad68081179f84b4da49a799a8d2a61b198cc866/macrostrat_schema_management-2.0.0.tar.gz", hash = "sha256:16797171797c956543d523c85a050dfd9f2dad1fff9804a7d920a8a7d3eedf4f", size = 45209, upload-time = "2026-11-17T10:43:02.168Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/2d/debc8d51b5ee4a534d36c8bded2356a24692a3dd8d11e6a2459d5d0cd555/macrostrat_schema_management-2.1.0.tar.gz", hash = "sha256:640b98456bb4cf2ed308ac7f4b37211c37ee1cb3e0c525489f18612f9231bc22", size = 48174, upload-time = "2026-12-02T09:26:43.401Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/31/d5/d4d88b2f6b93cce50c6f7cdc401bee46f135a0bdae5c0fea296af55968ce/macrostrat_schema_management-2.0.0-py3-none-any.whl", hash = "sha256:040e8aecdee2c51f62f0b0a0b79e2e70009f18f25e9d7f051b4eba06fc346b94", size = 59513, upload-time = "2026-11-17T10:43:00.924Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/00/6604a56bbb3b4de0c5f50b32a2069f5fcd589f96d114b9ffc6c700f40a79/macrostrat_schema_management-2.1.0-py3-none-any.whl", hash = "sha256:531a8b24dcd4df90c4b27b1ca1e7896757b72eca06515f0e1d6b8d8a4197b4e9", size = 62878, upload-time = "2026-12-02T09:26:42.525Z" },
 ]
 
 [[package]]
