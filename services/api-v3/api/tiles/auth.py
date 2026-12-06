@@ -10,18 +10,18 @@ Two kinds of bearer token are accepted:
   so it is **not** distinguishable from a signed token by shape; see
   `scopes_for_token`.
 - A *signed* token: a short-lived JWT the website mints for its own visitors,
-  HS256 over `TILESERVER_SECRET_KEY`, audience `tileserver`, scopes in `scope`
-  (space-separated). Verified here with no database round trip. The key is the
-  tileserver's own -- never `SECRET_KEY`, which signs login sessions -- so this
-  process can check tile tokens and forge nothing else. During a rotation
-  `TILESERVER_SECRET_KEY_PREVIOUS` is accepted too, for one token lifetime.
+  HS256 over `SECRET_KEY`, audience `tileserver`, scopes in `scope`
+  (space-separated). Verified here with no database round trip. The audience is
+  what keeps it apart from the other JWTs under that key: sessions and delegated
+  tokens name none, and PyJWT refuses a token naming an audience it was not
+  asked for. `TILESERVER_SECRET_KEY` (and `_PREVIOUS`, during a rotation) is
+  accepted too, for minters that predate the shared key.
 
-The digest is plain sha256, unkeyed, deliberately: this process holds a
-database connection but no `SECRET_KEY`, so an unkeyed digest is the only kind
-it can compute. A delegated token resists guessing through its *signature*
-rather than through entropy in its payload — which is only `{label, exp}` —
-so there is nothing here for a salt or pepper to defend. The digest has to
-match `hash_token` in `services/api-v3/api/routes/security.py` and
+The digest is plain sha256, unkeyed, deliberately: a delegated token resists
+guessing through its *signature* rather than through entropy in its payload —
+which is only `{label, exp}` — so there is nothing here for a salt or pepper to
+defend. The digest has to match `hash_token` in
+`services/api-v3/api/routes/security.py` and
 `py-modules/cli/macrostrat/cli/auth.py` — all three verify the same tokens.
 
 Credentials are read from `Authorization: Bearer <token>` only, never a query
@@ -87,8 +87,8 @@ WHERE token = :token_hash
 """
 
 
-#: The audience a signed token must name, so a JWT minted for another service
-#: under the same key is not a tile token.
+#: The audience a signed token must name, so a session or delegated token under
+#: the same key is not a tile token.
 SIGNED_TOKEN_AUDIENCE = "tileserver"
 
 #: Clock difference tolerated between the minting web server and this process.
@@ -96,11 +96,9 @@ SIGNED_TOKEN_LEEWAY = 30
 
 
 def _signing_keys() -> list[str]:
-    keys = [
-        os.environ.get("TILESERVER_SECRET_KEY"),
-        os.environ.get("TILESERVER_SECRET_KEY_PREVIOUS"),
-    ]
-    return [k for k in keys if k]
+    names = ["SECRET_KEY", "TILESERVER_SECRET_KEY", "TILESERVER_SECRET_KEY_PREVIOUS"]
+    keys = [os.environ.get(name) for name in names]
+    return list(dict.fromkeys(k for k in keys if k))
 
 
 def _scopes_from_signed(raw_token: str) -> Optional[list[str]]:

@@ -197,12 +197,15 @@ class TestCache:
 
 
 class TestSignedTokens:
-    """Short-lived JWTs the website mints over `TILESERVER_SECRET_KEY`."""
+    """Short-lived JWTs the website mints over `SECRET_KEY`, or formerly
+    `TILESERVER_SECRET_KEY`."""
 
     KEY = "a-test-tileserver-secret-key-of-reasonable-length"
+    SECRET_KEY = "the-shared-secret-key-for-every-part-of-the-api"
 
     @pytest.fixture(autouse=True)
     def _key(self, monkeypatch):
+        monkeypatch.delenv("SECRET_KEY", raising=False)
         monkeypatch.setenv("TILESERVER_SECRET_KEY", self.KEY)
         monkeypatch.delenv("TILESERVER_SECRET_KEY_PREVIOUS", raising=False)
 
@@ -259,6 +262,32 @@ class TestSignedTokens:
         monkeypatch.setenv("TILESERVER_SECRET_KEY_PREVIOUS", self.KEY)
         client, _ = client_for({})
         assert get(client, old).status_code == 200
+
+    def test_secret_key_signs_tile_tokens(self, monkeypatch):
+        monkeypatch.setenv("SECRET_KEY", self.SECRET_KEY)
+        monkeypatch.delenv("TILESERVER_SECRET_KEY")
+        client, pool = client_for({})
+        assert get(client, self.mint(key=self.SECRET_KEY)).status_code == 200
+        assert pool.queries == 0
+
+    def test_tileserver_key_still_accepted_beside_secret_key(self, monkeypatch):
+        monkeypatch.setenv("SECRET_KEY", self.SECRET_KEY)
+        client, _ = client_for({})
+        assert get(client, self.mint()).status_code == 200
+
+    def test_session_under_secret_key_is_not_a_tile_token(self, monkeypatch):
+        """A login session carries no `aud`, so it never verifies as a tile token."""
+        import jwt
+
+        monkeypatch.setenv("SECRET_KEY", self.SECRET_KEY)
+        session = jwt.encode(
+            {"sub": "1", "role": "web_admin", "scope": SCOPE, "exp": 4102444800},
+            self.SECRET_KEY,
+            algorithm="HS256",
+        )
+        client, pool = client_for({})
+        assert get(client, session).status_code == 401
+        assert pool.queries == 1
 
     def test_no_key_configured_rejects_every_signed_token(self, monkeypatch):
         monkeypatch.delenv("TILESERVER_SECRET_KEY")
