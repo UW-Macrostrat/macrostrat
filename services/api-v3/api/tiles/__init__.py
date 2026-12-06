@@ -98,21 +98,24 @@ async def _rotate_periodically(app: FastAPI) -> None:
 
 
 @asynccontextmanager
-async def tile_lifespan(app: FastAPI, database_url: str):
-    """Open the tile pool and run cache rotation for the app's lifetime."""
+async def tile_lifespan(app: FastAPI, database_url: str, rotate_cache: bool = True):
+    """Open the tile pool, and run cache rotation if asked, for the app's lifetime."""
     setup_stderr_logs("macrostrat_tileserver")
     await connect_to_db(
         app,
         TileServerSettings(database_url=database_url),
         server_settings={"application_name": "tileserver"},
     )
-    rotation = asyncio.create_task(_rotate_periodically(app))
+    rotation = None
+    if rotate_cache:
+        rotation = asyncio.create_task(_rotate_periodically(app))
     try:
         yield
     finally:
-        rotation.cancel()
-        with suppress(asyncio.CancelledError):
-            await rotation
+        if rotation is not None:
+            rotation.cancel()
+            with suppress(asyncio.CancelledError):
+                await rotation
         await close_db_connection(app)
 
 

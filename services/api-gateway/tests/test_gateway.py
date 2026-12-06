@@ -11,6 +11,7 @@ API = int(os.environ.get("GATEWAY_TEST_API_PORT", 18080))
 OLD_TILE_CACHE = int(os.environ.get("GATEWAY_TEST_OLD_TILES_PORT", 18081))
 REPORT = int(os.environ.get("GATEWAY_TEST_REPORT_PORT", 18082))
 VARNISH = int(os.environ.get("GATEWAY_TEST_VARNISH_PORT", 18083))
+SPLIT = int(os.environ.get("GATEWAY_TEST_SPLIT_PORT", 18084))
 TILE_HOST = "tiles.test"
 
 
@@ -44,7 +45,8 @@ def setUpModule():
     while time.monotonic() < deadline:
         try:
             if all(
-                request(port, "/api/health")[0].status == 200 for port in (API, REPORT)
+                request(port, "/api/health")[0].status == 200
+                for port in (API, REPORT, SPLIT)
             ) and all(
                 request(port, "/legacy/version", host=TILE_HOST)[0].status == 200
                 for port in (API, REPORT)
@@ -453,6 +455,57 @@ class RenderThrottleReport(unittest.TestCase):
         body = json.loads(body)
         self.assertEqual(body["service"], "tileserver_legacy")
         self.assertNotIn("x-throttle-client", body["headers"])
+
+
+class RouteGroups(unittest.TestCase):
+    """API v3 split by route group, on the `gateway_split` pod."""
+
+    def assertGroup(self, path, service, port=SPLIT, host=None):
+        _, data = echoed(port, unique(path), host=host)
+        self.assertEqual(data["service"], service, path)
+        return data
+
+    def test_tiles(self):
+        for path in (
+            "/api/v3/carto/3/2/1",
+            "/api/v3/carto-slim/3/2/1.mvt",
+            "/api/v3/map/carto/tilejson.json",
+            "/api/v3/regions/tiles/3/2/1",
+            "/api/v3/dev/topology/faces/3/2/1",
+        ):
+            with self.subTest(path=path):
+                data = self.assertGroup(path, "api_v3_tiles")
+                self.assertTrue(data["path"].startswith(path.removeprefix("/api/v3")))
+
+    def test_raster(self):
+        for path in (
+            "/api/v3/rasters/layer/relief/tiles/WebMercatorQuad/3/2/1.png",
+            "/api/v3/rasters/layer/relief/WebMercatorQuad/tilejson.json",
+            "/api/v3/cog/info?url=x",
+            "/api/v3/elevation/point/1,2",
+        ):
+            with self.subTest(path=path):
+                self.assertGroup(path, "api_v3_raster")
+
+    def test_api(self):
+        for path in (
+            "/api/v3/columns",
+            "/api/v3/regions/1",
+            "/api/v3/dev/topology/info",
+            "/api/v3/tasks/x/recent/1",
+            "/api/v3/openapi.json",
+        ):
+            with self.subTest(path=path):
+                self.assertGroup(path, "api_v3")
+
+    def test_tile_host(self):
+        self.assertGroup("/carto-slim/3/2/1", "api_v3_tiles", host=TILE_HOST)
+        self.assertGroup("/rasters/relief/3/2/1.png", "api_v3_raster", host=TILE_HOST)
+
+    def test_unsplit_hosts_default_to_api_v3(self):
+        for path in ("/api/v3/carto/3/2/1", "/api/v3/cog/info?url=x"):
+            with self.subTest(path=path):
+                self.assertGroup(path, "api_v3", port=API)
 
 
 if __name__ == "__main__":

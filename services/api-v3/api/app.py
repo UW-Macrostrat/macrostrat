@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import dotenv
 import uvicorn
@@ -8,6 +8,7 @@ from sqlalchemy.engine import make_url
 from starlette_cramjam.middleware import CompressionMiddleware
 
 from api.cors import CREDENTIALED_ORIGINS, TwoTierCORSMiddleware
+from api.route_groups import RouteGroup, RouteGroupGuard, selected_route_groups
 from api.routes.dev_routes.api import convert_router
 from api.tiles import register_tile_routes, tile_lifespan
 
@@ -57,8 +58,18 @@ def _optional_db_url() -> str | None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Start only what this pod's route groups use."""
     url = get_db_url()
-    async with setup_engine(app, url), tile_lifespan(app, _asyncpg_url(url)):
+    groups = app.state.route_groups
+    async with AsyncExitStack() as stack:
+        if RouteGroup.api in groups:
+            await stack.enter_async_context(setup_engine(app, url))
+        # Every group needs the asyncpg pool: tile token checks read it too.
+        await stack.enter_async_context(
+            tile_lifespan(
+                app, _asyncpg_url(url), rotate_cache=RouteGroup.tiles in groups
+            )
+        )
         yield
 
 
@@ -86,6 +97,11 @@ def docs():
 def redoc():
     return get_redoc_html(openapi_url="openapi.json", title="Macrostrat API")
 
+
+app.state.route_groups = selected_route_groups()
+if app.state.route_groups != frozenset(RouteGroup):
+    # Added first, so CORS and compression wrap its refusals.
+    app.add_middleware(RouteGroupGuard, groups=app.state.route_groups)
 
 app.add_middleware(
     CompressionMiddleware,

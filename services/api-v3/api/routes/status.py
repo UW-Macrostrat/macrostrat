@@ -1,12 +1,10 @@
 import asyncio
 from os import environ
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 
 from api.celery_app import celery_app
-from api.database import DatabaseDep
 from macrostrat.utils import get_logger
 
 log = get_logger(__name__)
@@ -51,11 +49,16 @@ def worker_version():
     return JSONResponse(workers, headers=NO_STORE)
 
 
+def get_pool(request: Request):
+    return request.app.state.pool
+
+
 @router.get("/health")
-async def health(database: DatabaseDep):
+async def health(pool=Depends(get_pool)):
+    # The asyncpg pool, because every route group opens it.
     async def ping():
-        async with database.async_connection() as conn:
-            await conn.execute(text("SELECT 1"))
+        async with pool.acquire() as conn:
+            await conn.execute("SELECT 1")
 
     try:
         await asyncio.wait_for(ping(), timeout=5)

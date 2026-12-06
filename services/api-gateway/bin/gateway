@@ -26,6 +26,12 @@ render_vcl() {
 	echo "$RENDERED/$1.vcl"
 }
 
+# Caddy's {$VAR:default} takes only a literal, so an unsplit API v3 is defaulted here.
+default_route_group_hosts() {
+	export MACROSTRAT_API_V3_TILES_HOST="${MACROSTRAT_API_V3_TILES_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
+	export MACROSTRAT_API_V3_RASTER_HOST="${MACROSTRAT_API_V3_RASTER_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
+}
+
 json_value() {
 	if [ -z "$1" ]; then echo null; else echo "\"$1\""; fi
 }
@@ -35,6 +41,7 @@ command=${1:-caddy}
 
 case "$command" in
 caddy)
+	default_route_group_hosts
 	exec caddy run --config "$(caddyfile)" --adapter caddyfile
 	;;
 varnish)
@@ -47,6 +54,7 @@ varnish)
 	exec varnishd -F -f "$vcl" -a ":${VARNISH_HTTP_PORT:-8000}" "$@"
 	;;
 reload-caddy)
+	default_route_group_hosts
 	exec caddy reload --config "$(caddyfile)" --adapter caddyfile
 	;;
 reload-varnish)
@@ -54,6 +62,7 @@ reload-varnish)
 	exec varnishreload "$vcl"
 	;;
 validate)
+	default_route_group_hosts
 	for env in cluster local; do
 		GATEWAY_ENV=$env caddy validate --config "$(GATEWAY_ENV=$env caddyfile)" --adapter caddyfile
 	done

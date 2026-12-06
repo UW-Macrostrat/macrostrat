@@ -59,6 +59,24 @@ services:
       TILE_THROTTLE_BURST: "5"
       TILE_THROTTLE_MODE: report
 
+  # The gateway pod with API v3 split by route group
+  gateway_split:
+    <<: *gateway
+    command: caddy
+    environment:
+      <<: *caddy-env
+      MACROSTRAT_API_V3_TILES_HOST: api_v3_tiles:8000
+      MACROSTRAT_API_V3_RASTER_HOST: api_v3_raster:8000
+    ports:
+      - "127.0.0.1:18084:80"
+
+  gateway_split_cache:
+    <<: *gateway
+    command: varnish
+    network_mode: service:gateway_split
+    environment:
+      GATEWAY_VCL: api
+
   # The separate tile cache, until the cluster retires it
   tile_cache:
     <<: *gateway
@@ -80,6 +98,12 @@ services:
   api_v3:
     <<: *echo
     environment: { NAME: api_v3 }
+  api_v3_tiles:
+    <<: *echo
+    environment: { NAME: api_v3_tiles }
+  api_v3_raster:
+    <<: *echo
+    environment: { NAME: api_v3_raster }
   postgrest:
     <<: *echo
     environment: { NAME: postgrest }
