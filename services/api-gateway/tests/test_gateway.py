@@ -457,10 +457,10 @@ class RenderThrottleReport(unittest.TestCase):
         self.assertNotIn("x-throttle-client", body["headers"])
 
 
-class RouteGroups(unittest.TestCase):
-    """API v3 split by route group, on the `gateway_split` pod."""
+class Profiles(unittest.TestCase):
+    """API v3 split by profile, on the `gateway_split` pod."""
 
-    def assertGroup(self, path, service, port=SPLIT, host=None):
+    def assertProfile(self, path, service, port=SPLIT, host=None):
         _, data = echoed(port, unique(path), host=host)
         self.assertEqual(data["service"], service, path)
         return data
@@ -474,7 +474,7 @@ class RouteGroups(unittest.TestCase):
             "/api/v3/dev/topology/faces/3/2/1",
         ):
             with self.subTest(path=path):
-                data = self.assertGroup(path, "api_v3_tiles")
+                data = self.assertProfile(path, "api_v3_tiles")
                 self.assertTrue(data["path"].startswith(path.removeprefix("/api/v3")))
 
     def test_raster(self):
@@ -485,7 +485,7 @@ class RouteGroups(unittest.TestCase):
             "/api/v3/elevation/point/1,2",
         ):
             with self.subTest(path=path):
-                self.assertGroup(path, "api_v3_raster")
+                self.assertProfile(path, "api_v3_raster")
 
     def test_api(self):
         for path in (
@@ -496,16 +496,16 @@ class RouteGroups(unittest.TestCase):
             "/api/v3/openapi.json",
         ):
             with self.subTest(path=path):
-                self.assertGroup(path, "api_v3")
+                self.assertProfile(path, "api_v3")
 
     def test_tile_host(self):
-        self.assertGroup("/carto-slim/3/2/1", "api_v3_tiles", host=TILE_HOST)
-        self.assertGroup("/rasters/relief/3/2/1.png", "api_v3_raster", host=TILE_HOST)
+        self.assertProfile("/carto-slim/3/2/1", "api_v3_tiles", host=TILE_HOST)
+        self.assertProfile("/rasters/relief/3/2/1.png", "api_v3_raster", host=TILE_HOST)
 
     def test_unsplit_hosts_default_to_api_v3(self):
         for path in ("/api/v3/carto/3/2/1", "/api/v3/cog/info?url=x"):
             with self.subTest(path=path):
-                self.assertGroup(path, "api_v3", port=API)
+                self.assertProfile(path, "api_v3", port=API)
 
 
 if __name__ == "__main__":

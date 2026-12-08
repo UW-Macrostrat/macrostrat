@@ -55,7 +55,7 @@ def get_pool(request: Request):
 
 @router.get("/health")
 async def health(pool=Depends(get_pool)):
-    # The asyncpg pool, because every route group opens it.
+    # The asyncpg pool, because every profile opens it.
     async def ping():
         async with pool.acquire() as conn:
             await conn.execute("SELECT 1")

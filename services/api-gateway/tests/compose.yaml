@@ -59,7 +59,7 @@ services:
       TILE_THROTTLE_BURST: "5"
       TILE_THROTTLE_MODE: report
 
-  # The gateway pod with API v3 split by route group
+  # The gateway pod with API v3 split by profile
   gateway_split:
     <<: *gateway
     command: caddy

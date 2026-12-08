@@ -89,8 +89,8 @@
 		reverse_proxy {$MACROSTRAT_KG_API_HOST:localhost:9}
 	}
 
-	# Other v3 routes, to each route group's pods. API v3 classifies paths by the
-	# same patterns (`api/route_groups.py`); `gateway` defaults the group hosts.
+	# Other v3 routes, to each profile's pods. API v3 classifies paths by the
+	# same patterns (`api/profiles.py`); `gateway` defaults the profile hosts.
 	handle_path /v3/* {
 		@v3_raster path_regexp ^/(cog|rasters|elevation)(/|$)
 		@v3_tiles {
