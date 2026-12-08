@@ -34,7 +34,8 @@ dependencies = [
     "macrostrat.raster-tasks",
     "morecantile>=7.0.2",
     "pydantic-settings>2",
-    "celery[redis]>=5.3,<6"
+    "celery[redis]>=5.3,<6",
+    "digitalcrust.interchange-schemas>=0.2.0,<0.3",
 
 ]
 
@@ -59,3 +60,4 @@ build-backend = "hatchling.build"
 "macrostrat.map_utils" = { path = "../../py-modules/map-utils", editable = true }
 "macrostrat.task-ledger" = { path = "../../py-modules/task-ledger", editable = true }
 "macrostrat.raster-tasks" = { path = "../../py-modules/raster-tasks", editable = true }
+"digitalcrust.interchange-schemas" = { git = "https://github.com/digitalcrust/interchange-schemas", tag = "v0.2.0" }
