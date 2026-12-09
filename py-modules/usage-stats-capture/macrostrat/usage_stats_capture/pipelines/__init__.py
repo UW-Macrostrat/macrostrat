@@ -67,8 +67,8 @@ class Pipeline(Protocol):
 #: Every pipeline, by name. Values are factories rather than instances because
 #: some need configuration injected (the Rockd pipeline needs the hashing salt).
 PIPELINE_FACTORIES = {
-    TileserverPipeline.name: lambda *, tile_hosts, **kw: TileserverPipeline(
-        tile_hosts or TILE_HOSTS
+    TileserverPipeline.name: lambda *, tile_hosts, api_hosts, **kw: TileserverPipeline(
+        tile_hosts or TILE_HOSTS, api_hosts or API_HOSTS
     ),
     RockdDashboardPipeline.name: lambda *, client_salt, api_hosts, **kw: (
         RockdDashboardPipeline(client_salt, api_hosts or API_HOSTS)
@@ -88,8 +88,8 @@ def get_pipelines(
     """Construct pipelines by name, defaulting to all of them.
 
     `client_salt` is required by the Rockd pipeline; omit it only when selecting
-    pipelines that do not need it. `tile_hosts` and `api_hosts` are the request
-    hosts the tileserver and Rockd pipelines count, production's by default.
+    pipelines that do not need it. `tile_hosts` and `api_hosts` are the tile
+    host and main site counted, production's by default; tiles count on both.
     """
     selected = list(names) if names else list(PIPELINE_NAMES)
     unknown = set(selected) - set(PIPELINE_FACTORIES)

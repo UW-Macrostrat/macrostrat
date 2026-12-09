@@ -21,9 +21,15 @@ from urllib.parse import urlsplit
 TILE_PATH_RE = re.compile(
     r"^/(?P<layer>.+?)/(?P<z>\d+)/(?P<x>\d+)/(?P<y>\d+)(?:\.(?P<ext>[A-Za-z0-9]+))?/?$"
 )
+# API v2's carto PNGs end in `/tile.png` rather than an extension on y.
+EMPHASIZED_LAYER = "api/v2/maps/burwell/emphasized"
+EMPHASIZED_PATH_RE = re.compile(
+    rf"^/(?P<layer>{EMPHASIZED_LAYER})/(?P<z>\d+)/(?P<x>\d+)/(?P<y>\d+)/tile\.(?P<ext>png)$"
+)
 
-# We only care about tile requests served from the tile host for a small set of
-# canonical map layers. Everything else in the access logs — other hosts,
+# We only care about tile requests to the tile host, or to the main site's API
+# (`api_hosts`), for a small set of canonical map layers. Everything else in
+# the access logs — other hosts,
 # garbled layer names (`carto/lite`, `carto|PNG`, `tiles/carto`, …),
 # subsidiary/dev layers, and scraper noise — is dropped before aggregation.
 # The production host by default; frontends pass others to count another instance.
@@ -32,6 +38,9 @@ KEEP_HOSTS = frozenset({"tiles.macrostrat.org"})
 # the legacy routes redirect to once an environment switches over; `dev/carto`
 # its deprecated alias.
 KEEP_LAYERS = {"carto", "carto-slim", "map/carto", "dev/carto"}
+# The same tiles at their main-site addresses. The prefix stays in the layer
+# name, so summaries tell each address apart.
+API_LAYERS = {"api/v3/" + layer for layer in KEEP_LAYERS} | {EMPHASIZED_LAYER}
 
 # The tileserver names the maps a tile draws, as comma-separated source ids, in
 # `X-Macrostrat-Sources`. Traefik keeps it in the access log under the
@@ -68,7 +77,7 @@ def parse_tile_path(path: str | None) -> dict | None:
     if not path:
         return None
     path = path.split("?", 1)[0]  # drop any query string
-    m = TILE_PATH_RE.match(path)
+    m = TILE_PATH_RE.match(path) or EMPHASIZED_PATH_RE.match(path)
     if m is None:
         return None
     return {
@@ -279,8 +288,10 @@ class TileserverPipeline:
     # default here.
     plot_omit_spikes = True
 
-    def __init__(self, hosts=KEEP_HOSTS):
-        self.hosts = frozenset(hosts)
+    def __init__(self, hosts=KEEP_HOSTS, api_hosts=frozenset()):
+        self.layers = {h: API_LAYERS for h in api_hosts}
+        self.layers.update({h: KEEP_LAYERS for h in hosts})
+        self.hosts = frozenset(self.layers)
 
     def parse(self, rec: dict) -> dict | None:
         if rec.get("RequestMethod") != "GET":
@@ -288,7 +299,7 @@ class TileserverPipeline:
         tile = parse_tile_path(rec.get("RequestPath"))
         if tile is None:
             return None
-        if rec.get("RequestHost") not in self.hosts or tile["layer"] not in KEEP_LAYERS:
+        if tile["layer"] not in self.layers.get(rec.get("RequestHost"), ()):
             return None
         app, app_version = app_identity(rec)
         return {
