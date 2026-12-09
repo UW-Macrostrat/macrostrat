@@ -42,7 +42,7 @@ one; delete it then.
 | Variable | Container | |
 |---|---|---|
 | `GATEWAY_ENV` | Caddy | `cluster` (default) or `local` |
-| `MACROSTRAT_API_V2_HOST`, `_API_V3_HOST`, `_API_POSTGREST_HOST`, `_TILESERVER_HOST` | Caddy | upstreams |
+| `MACROSTRAT_API_V2_HOST`, `_API_V3_HOST`, `_API_POSTGREST_HOST` | Caddy | upstreams |
 | `MACROSTRAT_KG_API_HOST` | Caddy | knowledge graph upstream; unset answers 502 |
 | `MACROSTRAT_TILESERVER_LEGACY_HOST` | Caddy | legacy image tileserver; unset answers 502 |
 | `GATEWAY_TILE_HOSTS` | Caddy, cluster | hostnames served as the tile host (`tiles.macrostrat.org`), space-separated |

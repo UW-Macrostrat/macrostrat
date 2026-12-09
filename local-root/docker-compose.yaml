@@ -10,9 +10,8 @@ services:
       - MACROSTRAT_API_V2_HOST=api_v2:5000
       - MACROSTRAT_API_V3_HOST=api_v3:80
       - MACROSTRAT_API_POSTGREST_HOST=postgrest:3000
-      # Image tiles: the tile host's, and the legacy v2 route's (straight, locally)
+      # Image tiles, for the tile host and API v2's carto route
       - MACROSTRAT_TILESERVER_LEGACY_HOST=tileserver_legacy:8000
-      - MACROSTRAT_TILESERVER_HOST=tileserver_legacy:8000
       # localhost:8080 skips the API cache
       - GATEWAY_API_CACHE
     ports:

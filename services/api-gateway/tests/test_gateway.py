@@ -87,10 +87,16 @@ class APIRoutes(unittest.TestCase):
         self.assertEqual(res.getheader("Cache-Control"), "no-store")
 
     def test_legacy_raster_tiles(self):
-        _, data = echoed(API, "/api/v2/maps/burwell/emphasized/12/986/1435/tile.png")
-        self.assertEqual(data["service"], "tilehost")
-        self.assertEqual(data["path"], "/carto/12/986/1435.png")
-        self.assertEqual(data["headers"]["host"], "tilehost:8000")
+        query = unique("")
+        emphasized = f"/api/v2/maps/burwell/emphasized/12/986/1435/tile.png{query}"
+        first, data = echoed(API, emphasized)
+        self.assertEqual(data["service"], "tileserver_legacy")
+        self.assertEqual(data["path"], f"/carto/12/986/1435.png{query}")
+        # One cache entry with the tile host's address for the same tile
+        second, _ = echoed(API, f"/carto/12/986/1435.png{query}", host=TILE_HOST)
+        self.assertEqual(
+            (first.getheader("X-Cache"), second.getheader("X-Cache")), ("miss", "hit")
+        )
 
     def test_task_routes_bypass_cache(self):
         res, _ = echoed(API, "/api/v3/tasks/list")

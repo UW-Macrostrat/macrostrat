@@ -25,7 +25,6 @@ services:
       MACROSTRAT_API_V3_HOST: api_v3:8000
       MACROSTRAT_API_POSTGREST_HOST: postgrest:8000
       MACROSTRAT_KG_API_HOST: kg:8000
-      MACROSTRAT_TILESERVER_HOST: tilehost:8000
       MACROSTRAT_TILESERVER_LEGACY_HOST: tileserver_legacy:8000
     ports:
       - "127.0.0.1:18080:80"
@@ -110,9 +109,6 @@ services:
   kg:
     <<: *echo
     environment: { NAME: kg }
-  tilehost:
-    <<: *echo
-    environment: { NAME: tilehost }
   tileserver_core:
     <<: *echo
     environment: { NAME: tileserver_core }

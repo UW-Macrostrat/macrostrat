@@ -47,14 +47,13 @@
 
 # Requests for /api, before the cache. Usage: import api-edge <cache address>
 (api-edge) {
-	# Redirect legacy raster tiles to tile server
-	# /api/v2/maps/burwell/emphasized/12/986/1435/tile.png -> <tileserver>/carto/12/986/1435.png
+	# API v2's carto PNGs, through the cache under the tile host's address
+	# /api/v2/maps/burwell/emphasized/12/986/1435/tile.png -> /legacy-tiles/carto/12/986/1435.png
 	handle /api/v2/maps/burwell/emphasized/* {
-		uri replace /api/v2/maps/burwell/emphasized/ /carto/
+		uri replace /api/v2/maps/burwell/emphasized/ /legacy-tiles/carto/
 		uri replace /tile.png .png
-
-		reverse_proxy {$MACROSTRAT_TILESERVER_HOST} {
-			header_up Host {$MACROSTRAT_TILESERVER_HOST}
+		reverse_proxy {args[0]} {
+			header_up X-Gateway-Client {client_ip}
 		}
 	}
 
