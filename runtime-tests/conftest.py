@@ -16,14 +16,16 @@ DEFAULTS = {
 }
 
 
-def _setting(name: str) -> str:
+def _setting(name: str, default=None) -> str:
     if value := environ.get(f"MACROSTRAT_{name.upper()}"):
         return value.rstrip("/")
     # Only if the CLI already loaded it: importing settings here could prompt.
     config = sys.modules.get("macrostrat.core.config")
     if config is not None and (value := getattr(config.settings, name, None)):
         return str(value).rstrip("/")
-    return DEFAULTS[name]
+    if default is not None:
+        return default
+    return DEFAULTS.get(name, None)
 
 
 @fixture(scope="session")
@@ -34,3 +36,8 @@ def base_url() -> str:
 @fixture(scope="session")
 def tiles_url() -> str:
     return _setting("tiles_url")
+
+
+@fixture(scope="session")
+def web_url() -> str:
+    return _setting("web_url", _setting("base_url"))

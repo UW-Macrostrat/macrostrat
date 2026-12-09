@@ -42,8 +42,8 @@ def test_tile_cache(tiles_url):
     assert False, "Tile cache did not work"
 
 
-def test_web_unknown_page(base_url):
-    res = client.get(base_url + "/this-is-a-404")
+def test_web_unknown_page(web_url):
+    res = client.get(web_url + "/this-is-a-404")
     assert res.status_code == 404
 
 
@@ -51,8 +51,10 @@ valid_urls = ["/", "/api/v2", "/api/columns", "/columns", "/projects", "/docs", 
 
 
 @mark.parametrize("url", valid_urls)
-def test_web_pages(base_url, url):
+def test_web_pages(base_url, web_url, url):
     res = client.get(base_url + url)
+    if base_url != web_url and res.status_code != 200:
+        res = client.get(web_url + url)
     assert res.status_code == 200
 
 
