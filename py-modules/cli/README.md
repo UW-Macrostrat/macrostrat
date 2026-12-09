@@ -18,11 +18,10 @@ application for orchestrating and managing the Macrostrat system.
 
 ## Configuration
 
-The CLI is configured using [Dynaconf](https://www.dynaconf.com/), which allows
-for a variety of configuration sources, including environment variables, YAML
-files, and TOML files. The most flexible way to configure the CLI is using a
-TOML file; an example is provide in
-[`macrostrat-config.example.toml`](../macrostrat-config.example.toml).
+The CLI is configured by a `macrostrat.toml` file; an example is provided in
+[`macrostrat.example.toml`](../../macrostrat.example.toml). Files without
+`config_version = 2` use a deprecated legacy loader. See
+[Environment configuration and write safety](../../docs/Environment%20configuration%20and%20write%20safety.md).
 
 ## Usage
 
