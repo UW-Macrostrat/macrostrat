@@ -279,10 +279,25 @@ class TileHost(unittest.TestCase):
 
     def test_high_zoom_bypasses_cache(self):
         for get in (lambda p: tile_echo(p), lambda p: echoed(API, "/api/v3" + p)):
-            path = unique("/carto/15/2/1")
-            get(path)
-            res, _ = get(path)
-            self.assertEqual(res.getheader("X-Cache"), "bypass")
+            for path in (
+                "/carto/15/2/1",
+                "/carto/20/2/1.mvt",
+                "/carto/24/2/1",
+                "/carto/100/2/1",
+            ):
+                with self.subTest(path=path):
+                    path = unique(path)
+                    get(path)
+                    res, _ = get(path)
+                    self.assertEqual(res.getheader("X-Cache"), "bypass")
+
+    def test_lower_zoom_is_cached_whatever_x_and_y(self):
+        for path in ("/carto/14/2/1", "/carto/9/16/25", "/carto/3/2/1"):
+            with self.subTest(path=path):
+                path = unique(path)
+                tile_echo(path)
+                res, _ = tile_echo(path)
+                self.assertEqual(res.getheader("X-Cache"), "hit")
 
     def test_cors_restated_on_delivery(self):
         res, _ = tile_echo(unique("/carto/3/2/1.png"), Origin="https://x.org")

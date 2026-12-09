@@ -87,7 +87,7 @@ sub vcl_recv {
 
     # Bypass the cache for zoom levels greater than 14
     if (req.http.X-Gateway-Tile &&
-        req.url ~ ".*\/([0-9][56789]|[0-9]{3,})\/[0-9]+\/[0-9]+(\.png|\.mvt)?") {
+        req.url ~ "^[^?]*/(1[5-9]|[2-9][0-9]|[1-9][0-9]{2,})/[0-9]+/[0-9]+(@[0-9]+x)?(\.[a-z]+)?(\?.*)?$") {
         set req.http.X-Cache = "bypass";
         return (pass);
     }

@@ -26,10 +26,16 @@ render_vcl() {
 	echo "$RENDERED/$1.vcl"
 }
 
-# Caddy's {$VAR:default} takes only a literal, so an unsplit API v3 is defaulted here.
-default_profile_hosts() {
+# Caddy's {$VAR:default} takes only a literal, so hosts defaulting to others are set here.
+default_hosts() {
+	# An unsplit API v3 answers every profile
 	export MACROSTRAT_API_V3_TILES_HOST="${MACROSTRAT_API_V3_TILES_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
 	export MACROSTRAT_API_V3_RASTER_HOST="${MACROSTRAT_API_V3_RASTER_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
+	# Deployments predating the legacy host name the separate tile cache, which serves PNGs too
+	legacy="${MACROSTRAT_TILESERVER_LEGACY_HOST:-${MACROSTRAT_TILESERVER_HOST:-}}"
+	if [ -n "$legacy" ]; then
+		export MACROSTRAT_TILESERVER_LEGACY_HOST="$legacy"
+	fi
 }
 
 json_value() {
@@ -41,7 +47,7 @@ command=${1:-caddy}
 
 case "$command" in
 caddy)
-	default_profile_hosts
+	default_hosts
 	exec caddy run --config "$(caddyfile)" --adapter caddyfile
 	;;
 varnish)
@@ -54,7 +60,7 @@ varnish)
 	exec varnishd -F -f "$vcl" -a ":${VARNISH_HTTP_PORT:-8000}" "$@"
 	;;
 reload-caddy)
-	default_profile_hosts
+	default_hosts
 	exec caddy reload --config "$(caddyfile)" --adapter caddyfile
 	;;
 reload-varnish)
@@ -62,7 +68,7 @@ reload-varnish)
 	exec varnishreload "$vcl"
 	;;
 validate)
-	default_profile_hosts
+	default_hosts
 	for env in cluster local; do
 		GATEWAY_ENV=$env caddy validate --config "$(GATEWAY_ENV=$env caddyfile)" --adapter caddyfile
 	done
