@@ -39,5 +39,8 @@ def tiles_url() -> str:
 
 
 @fixture(scope="session")
-def web_url() -> str:
-    return _setting("web_url", _setting("base_url"))
+def web_url(base_url) -> str:
+    # A base URL given in the environment names the site too, over the CLI's web URL.
+    if "MACROSTRAT_BASE_URL" in environ and "MACROSTRAT_WEB_URL" not in environ:
+        return base_url
+    return _setting("web_url", base_url)
