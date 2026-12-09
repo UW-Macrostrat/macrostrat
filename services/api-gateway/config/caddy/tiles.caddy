@@ -1,6 +1,6 @@
 # The tile host, before the cache: thin rewrites to API v3 and the legacy
 # image tileserver, so a tile has one cache entry whichever host asked for it.
-# Usage: import tile-edge <cache address>
+# Usage: import tile-edge <cache address> <path prefix the tile host is served under, or "">
 (tile-edge) {
 	uri path_regexp \.mvt$ ""
 
@@ -49,6 +49,8 @@
 		rewrite * /v3{uri}
 		reverse_proxy {args[0]} {
 			header_up X-Gateway-Client {client_ip}
+			# Replaces any client value: API v3 builds absolute URLs from it
+			header_up X-Forwarded-Prefix "{args[1]}"
 		}
 	}
 

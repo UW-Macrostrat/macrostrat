@@ -8,6 +8,7 @@ from sqlalchemy.engine import make_url
 from starlette_cramjam.middleware import CompressionMiddleware
 
 from api.cors import CREDENTIALED_ORIGINS, TwoTierCORSMiddleware
+from api.forwarded_prefix import ForwardedPrefix
 from api.profiles import Profile, ProfileGuard, active_profiles
 from api.routes.dev_routes.api import convert_router
 from api.tiles import register_tile_routes, tile_lifespan
@@ -78,11 +79,13 @@ def _asyncpg_url(url: str) -> str:
     return make_url(url).set(drivername="postgresql").render_as_string(False)
 
 
-# No `root_path`: it would enter every absolute URL the tile routes build. The
-# relative server and docs URLs resolve under whichever prefix the proxy serves.
+# No fixed `root_path`: the prefix differs per address (see `ForwardedPrefix`).
+# The relative server and docs URLs resolve under whichever prefix is served.
 app = FastAPI(
     lifespan=lifespan,
     servers=[{"url": "./"}],
+    # Else the first request's prefix is added to the cached spec for every host.
+    root_path_in_servers=False,
     docs_url=None,
     redoc_url=None,
 )
@@ -98,9 +101,12 @@ def redoc():
     return get_redoc_html(openapi_url="openapi.json", title="Macrostrat API")
 
 
+# Innermost, so the middlewares outside it see the path as the gateway sent it.
+app.add_middleware(ForwardedPrefix)
+
 app.state.profiles = active_profiles()
 if app.state.profiles != frozenset(Profile):
-    # Added first, so CORS and compression wrap its refusals.
+    # Added before CORS and compression, so they wrap its refusals.
     app.add_middleware(ProfileGuard, profiles=app.state.profiles)
 
 app.add_middleware(

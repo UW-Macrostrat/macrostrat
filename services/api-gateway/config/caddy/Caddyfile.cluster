@@ -15,7 +15,7 @@ import tiles.caddy
 :80 {
 	@tile_host host {$GATEWAY_TILE_HOSTS:tiles.macrostrat.org}
 	handle @tile_host {
-		import tile-edge localhost:8000
+		import tile-edge localhost:8000 ""
 	}
 
 	handle {

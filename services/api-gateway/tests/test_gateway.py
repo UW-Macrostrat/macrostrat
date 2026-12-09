@@ -514,5 +514,37 @@ class Profiles(unittest.TestCase):
                 self.assertProfile(path, "api_v3", port=API)
 
 
+class ForwardedPrefix(unittest.TestCase):
+    """Each edge names where API v3 is served, for the URLs it builds."""
+
+    def test_main_site(self):
+        _, data = echoed(API, unique("/api/v3/carto/tilejson.json"))
+        self.assertEqual(data["headers"].get("x-forwarded-prefix"), "/api/v3")
+
+    def test_tile_host_replaces_a_client_value(self):
+        _, data = tile_echo(
+            unique("/carto/tilejson.json"), **{"X-Forwarded-Prefix": "/forged"}
+        )
+        self.assertIn(data["headers"].get("x-forwarded-prefix"), (None, ""))
+
+    def test_main_site_replaces_a_client_value(self):
+        _, data = echoed(
+            API,
+            unique("/api/v3/carto/tilejson.json"),
+            headers={"X-Forwarded-Prefix": "/forged"},
+        )
+        self.assertEqual(data["headers"].get("x-forwarded-prefix"), "/api/v3")
+
+    def test_prefixes_are_cached_apart(self):
+        path = unique("/v3/carto/tilejson.json")
+        first, _ = request(VARNISH, path, headers={"X-Forwarded-Prefix": "/api/v3"})
+        second, _ = request(VARNISH, path, headers={"X-Forwarded-Prefix": "/tiles"})
+        third, _ = request(VARNISH, path, headers={"X-Forwarded-Prefix": "/api/v3"})
+        self.assertEqual(
+            [r.getheader("X-Cache") for r in (first, second, third)],
+            ["miss", "miss", "hit"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

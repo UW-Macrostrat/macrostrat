@@ -61,6 +61,8 @@
 	handle_path /api* {
 		reverse_proxy {args[0]} {
 			header_up X-Gateway-Client {client_ip}
+			# Where API v3 is served here, for the absolute URLs it builds
+			header_up X-Forwarded-Prefix /api/v3
 		}
 	}
 }

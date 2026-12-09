@@ -128,6 +128,8 @@ sub vcl_recv {
 sub vcl_hash {
     hash_data(req.url);
     if (!req.http.X-Gateway-Tile) {
+        # API v3 builds absolute URLs from it, as in TileJSON.
+        hash_data(req.http.X-Forwarded-Prefix);
         if (req.http.host) {
             hash_data(req.http.host);
         } else {

@@ -15,8 +15,9 @@ import tiles.caddy
 	import api-edge {$GATEWAY_API_CACHE:localhost:8000}
 }
 
+# Usage: import local-tiles <path prefix, or "">
 (local-tiles) {
-	import tile-edge {$GATEWAY_API_CACHE:localhost:8000}
+	import tile-edge {$GATEWAY_API_CACHE:localhost:8000} {args[0]}
 }
 
 # Handler for requests post-Varnish.
@@ -80,7 +81,7 @@ localhost, macrostrat.local {
 	}
 
 	handle_path /tiles/* {
-		import local-tiles
+		import local-tiles /tiles
 	}
 
 	handle_path /cache/* {
@@ -120,7 +121,7 @@ storage-ui.macrostrat.local {
 
 tiles.macrostrat.local {
 	tls internal
-	import local-tiles
+	import local-tiles ""
 
 	# Deferred, so these replace whatever CORS headers an upstream sent
 	header {
