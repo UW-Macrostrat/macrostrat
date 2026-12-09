@@ -3,11 +3,11 @@ from contextlib import AsyncExitStack, asynccontextmanager
 import dotenv
 import uvicorn
 from fastapi import FastAPI
-from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from sqlalchemy.engine import make_url
 from starlette_cramjam.middleware import CompressionMiddleware
 
 from api.cors import CREDENTIALED_ORIGINS, TwoTierCORSMiddleware
+from api.docs import router as docs_router
 from api.forwarded_prefix import ForwardedPrefix
 from api.profiles import Profile, ProfileGuard, active_profiles
 from api.routes.dev_routes.api import convert_router
@@ -91,14 +91,7 @@ app = FastAPI(
 )
 
 
-@app.get("/docs", include_in_schema=False)
-def docs():
-    return get_swagger_ui_html(openapi_url="openapi.json", title="Macrostrat API")
-
-
-@app.get("/redoc", include_in_schema=False)
-def redoc():
-    return get_redoc_html(openapi_url="openapi.json", title="Macrostrat API")
+app.include_router(docs_router)
 
 
 # Innermost, so the middlewares outside it see the path as the gateway sent it.
