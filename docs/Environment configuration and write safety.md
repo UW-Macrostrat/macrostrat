@@ -14,12 +14,11 @@ Two goals shape the design:
   live environment — but a credential that can write to staging or production
   must not end up in a log, a transcript or a subprocess environment.
 
-Everything here is **additive**. A `macrostrat.toml` written before any of this
-existed keeps working unchanged; each feature is opt-in per environment. See
-[Migrating an existing config](#migrating-an-existing-config).
-
-`macrostrat.example.toml` in the repository root is a worked example of every
-shape described below.
+`macrostrat.example.toml` in the repository root is a worked example of the
+current format, [configuration version 2](#configuration-version-2). A
+`macrostrat.toml` without `config_version = 2` is read by the legacy Dynaconf
+loader, which still works but is **deprecated** and prints a warning on every
+invocation. See [Migrating an existing config](#migrating-an-existing-config).
 
 ## Selecting an environment
 
@@ -389,9 +388,10 @@ to "some client of the admin role". Set `application_name` under
 
 ## Migrating an existing config
 
-Nothing is required. An older CLI ignores every key below, and a config using
-none of them behaves exactly as before — so these can be adopted one
-environment at a time, in any order, and reverted.
+These steps apply to a legacy-format file and can be adopted one environment at
+a time, in any order. The destination is
+[configuration version 2](#configuration-version-2), whose last paragraph
+covers the final step.
 
 **1. Declare classes. Do this first, everywhere.** One line per environment and
 no other change. This is what turns the gates on, and without it every
@@ -419,15 +419,18 @@ If the environment declares separate read and write logins, reads use the read
 login and only an authorized write reaches for the write login — see
 [Reader by default](#reader-by-default).
 
-## Configuration version 2 (opt-in)
+## Configuration version 2
 
 A file that starts with `config_version = 2` is read by a schema-validated
-loader instead of Dynaconf. Nothing else changes: the same commands, the same
-`settings` object, the same environment rules above. Adopting it is a
-per-file decision, and a file without the key keeps the original loader.
-`macrostrat.v2.example.toml` is a complete example.
+loader instead of Dynaconf. This is the current format, and
+`macrostrat.example.toml` is a complete example. The commands, the `settings`
+object and the environment rules above are the same under both loaders.
 
-What the new loader does differently:
+A file without the key takes the legacy Dynaconf loader and prints a
+deprecation warning to stderr. That loader will be removed once the remaining
+legacy files are migrated.
+
+What the version 2 loader does differently:
 
 - **Every key is checked against a schema.** `macrostrat config schema` prints
   it as JSON Schema; each key carries a description. A key the schema does not

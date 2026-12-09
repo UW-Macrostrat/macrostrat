@@ -47,20 +47,23 @@
 
 # Requests for /api, before the cache. Usage: import api-edge <cache address>
 (api-edge) {
-	# Redirect legacy raster tiles to tile server
-	# /api/v2/maps/burwell/emphasized/12/986/1435/tile.png -> <tileserver>/carto/12/986/1435.png
+	# API v2's carto PNGs, through the cache under the tile host's address
+	# /api/v2/maps/burwell/emphasized/12/986/1435/tile.png -> /legacy-tiles/carto/12/986/1435.png
 	handle /api/v2/maps/burwell/emphasized/* {
-		uri replace /api/v2/maps/burwell/emphasized/ /carto/
+		uri replace /api/v2/maps/burwell/emphasized/ /legacy-tiles/carto/
 		uri replace /tile.png .png
-
-		reverse_proxy {$MACROSTRAT_TILESERVER_HOST} {
-			header_up Host {$MACROSTRAT_TILESERVER_HOST}
+		reverse_proxy {args[0]} {
+			header_up X-Gateway-Client {client_ip}
 		}
 	}
 
 	# Strip /api, so the cache and the routes below see /v2, /v3, /pg…
 	handle_path /api* {
-		reverse_proxy {args[0]}
+		reverse_proxy {args[0]} {
+			header_up X-Gateway-Client {client_ip}
+			# Where API v3 is served here, for the absolute URLs it builds
+			header_up X-Forwarded-Prefix /api/v3
+		}
 	}
 }
 
@@ -87,13 +90,32 @@
 		reverse_proxy {$MACROSTRAT_KG_API_HOST:localhost:9}
 	}
 
-	# Handle all other v3 routes (non-PostgREST)
+	# Other v3 routes, to each profile's pods. API v3 classifies paths by the
+	# same patterns (`api/profiles.py`); `gateway` defaults the profile hosts.
 	handle_path /v3/* {
-		reverse_proxy {$MACROSTRAT_API_V3_HOST}
+		@v3_raster path_regexp ^/(cog|rasters|elevation)(/|$)
+		@v3_tiles {
+			not path_regexp ^/(cog|rasters|elevation)(/|$)
+			path_regexp /[0-9]+/[0-9]+/[0-9]+(@[0-9]+x)?(\.[a-z]+)?$|/tilejson\.json$
+		}
+		handle @v3_raster {
+			reverse_proxy {$MACROSTRAT_API_V3_RASTER_HOST}
+		}
+		handle @v3_tiles {
+			reverse_proxy {$MACROSTRAT_API_V3_TILES_HOST}
+		}
+		handle {
+			reverse_proxy {$MACROSTRAT_API_V3_HOST}
+		}
 	}
 
 	handle_path /v2/* {
 		reverse_proxy {$MACROSTRAT_API_V2_HOST}
+	}
+
+	# The tile host's image tiles (tiles.caddy). Port 9 refuses: a 502 where unset.
+	handle_path /legacy-tiles/* {
+		reverse_proxy {$MACROSTRAT_TILESERVER_LEGACY_HOST:localhost:9}
 	}
 
 	handle /health {
