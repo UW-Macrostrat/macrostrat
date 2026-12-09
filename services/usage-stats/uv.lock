@@ -692,7 +692,7 @@ wheels = [
 
 [[package]]
 name = "usage-stats-service"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "macrostrat-usage-stats-capture" },

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-09
+
+- Absolute URLs, such as TileJSON's tile templates, carry the public prefix the gateway names in `X-Forwarded-Prefix`, so `/api/v3/…/tilejson.json` points at `/api/v3/…` tiles
+- Serves every former tileserver route at its root; the `tileserver` service is retired
+- CORS lets any origin read anonymously; listed origins keep credentialed access
+- `/cache/refresh/carto` expires tiles in process; the internal `/cache/refresh/{prefix}` is gone (`/cache/flush` takes a prefix)
+- Responses are compressed
+- `/cache/flush` without a prefix expires tiles only; tile bans match the gateway's `/v3` and `/legacy-tiles` URLs as well as bare ones
+- `APP_PROFILE` names the profiles a process answers (`api`, `tiles`, `raster`); other profiles' paths get 421, and only the active profiles' resources start. Unset answers all
+- `/health` checks the asyncpg pool, which every profile opens
+- `/docs` renders the API reference with Scalar (pinned, with its hosted AI agent off); ReDoc stays at `/redoc`
+- Lock `digitalcrust.interchange-schemas`, which main added without updating `uv.lock`
+- Tile tokens verify against `SECRET_KEY`; `TILESERVER_SECRET_KEY` and `TILESERVER_SECRET_KEY_PREVIOUS` are still accepted
+
 ## [3.3.1] - 2026-11-30
 
 - Management tasks run on `macrostrat.task_runner` from PyPI; the run ledger moved to `py-modules/task-ledger`.

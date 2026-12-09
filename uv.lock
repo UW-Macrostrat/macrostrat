@@ -147,7 +147,7 @@ wheels = [
 
 [[package]]
 name = "api"
-version = "3.3.1"
+version = "3.4.0"
 source = { editable = "services/api-v3" }
 dependencies = [
     { name = "aiohttp" },

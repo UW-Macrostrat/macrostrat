@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
+- Count tiles requested from the main site (`/api/v3/carto…`, `/api/v2/maps/burwell/emphasized/…`) under layers that keep their address prefix
+
 ## [1.1.0] - 2026-11-30
 
 - The counted request hosts are set by `USAGE_STATS_TILE_HOSTS` and `USAGE_STATS_API_HOSTS`, so an instance can count its own traffic
