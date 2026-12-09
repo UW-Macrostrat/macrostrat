@@ -47,6 +47,7 @@ dependencies = [
     "starlette-cramjam>=0.3,<0.5",
     "mapbox-vector-tile>=2.1.0,<3",
     "sqlparse>=0.5.1,<0.6",
+    "digitalcrust.interchange-schemas>=0.2.0,<0.3",
 ]
 
 [dependency-groups]
@@ -72,3 +73,4 @@ build-backend = "hatchling.build"
 "macrostrat.task-ledger" = { path = "../../py-modules/task-ledger", editable = true }
 "macrostrat.raster-tasks" = { path = "../../py-modules/raster-tasks", editable = true }
 "macrostrat.tileserver-utils" = { path = "../../py-modules/tileserver-utils", editable = true }
+"digitalcrust.interchange-schemas" = { git = "https://github.com/digitalcrust/interchange-schemas", tag = "v0.2.0" }
