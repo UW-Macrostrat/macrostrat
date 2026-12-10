@@ -8,7 +8,6 @@ import uuid
 from http.client import HTTPConnection
 
 API = int(os.environ.get("GATEWAY_TEST_API_PORT", 18080))
-OLD_TILE_CACHE = int(os.environ.get("GATEWAY_TEST_OLD_TILES_PORT", 18081))
 REPORT = int(os.environ.get("GATEWAY_TEST_REPORT_PORT", 18082))
 VARNISH = int(os.environ.get("GATEWAY_TEST_VARNISH_PORT", 18083))
 SPLIT = int(os.environ.get("GATEWAY_TEST_SPLIT_PORT", 18084))
@@ -51,8 +50,7 @@ def setUpModule():
                 request(port, "/legacy/version", host=TILE_HOST)[0].status == 200
                 for port in (API, REPORT)
             ):
-                if request(OLD_TILE_CACHE, "/legacy/version")[0].status == 200:
-                    return
+                return
         except OSError:
             pass
         time.sleep(1)
@@ -329,32 +327,6 @@ class CacheStorage(unittest.TestCase):
         ban("obj.http.X-Ban-Url ~ ^/(?:v3/|legacy-tiles/)?(?:carto)/")
         self.assertEqual(tile_echo(vector)[0].getheader("X-Cache"), "miss")
         self.assertEqual(tile_echo(image)[0].getheader("X-Cache"), "miss")
-
-
-class OldTileCache(unittest.TestCase):
-    """tiles.vcl, kept while the cluster still runs the separate tile cache."""
-
-    def test_routes(self):
-        _, data = echoed(OLD_TILE_CACHE, "/map/carto/3/2/1.mvt?x=1")
-        self.assertEqual(
-            (data["service"], data["path"]), ("tileserver_core", "/map/carto/3/2/1?x=1")
-        )
-        _, data = echoed(OLD_TILE_CACHE, unique("/carto/3/2/1.png"))
-        self.assertEqual(data["service"], "tileserver_legacy")
-        self.assertEqual(request(OLD_TILE_CACHE, "/columns")[0].status, 404)
-
-    def test_tile_ban_expression_applies(self):
-        # API v3's total flush, before and after the combined cache
-        path = unique("/carto/3/2/1")
-        echoed(OLD_TILE_CACHE, path)
-        res, body = request(
-            OLD_TILE_CACHE,
-            "/",
-            method="BAN",
-            headers={"X-Ban-Expression": "obj.http.X-Cache-Profile != api"},
-        )
-        self.assertEqual(res.status, 200, body)
-        self.assertEqual(echoed(OLD_TILE_CACHE, path)[0].getheader("X-Cache"), "miss")
 
 
 def client_ipv4():

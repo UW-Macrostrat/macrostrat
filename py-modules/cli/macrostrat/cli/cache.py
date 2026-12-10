@@ -13,7 +13,7 @@ cli = Typer(name="cache", help="Tile cache management")
 #: How long the admin token the CLI signs for the flush is good for.
 _FLUSH_TOKEN_TTL_SECONDS = 300
 
-#: Profiles holding carto tiles, as in the tileserver's `/cache/refresh/carto`.
+#: Profiles holding carto tiles, as in API v3's `/cache/refresh/carto`.
 _CARTO_PROFILES = ["carto", "carto-slim", "carto-image", "map-carto", "map-carto-full"]
 
 #: Half the width of the Web Mercator square, in metres.
@@ -85,7 +85,7 @@ def clear_cache(
     varnish: bool = Option(
         True,
         "--varnish/--no-varnish",
-        help="Also flush Varnish, the cache in front of the tileserver",
+        help="Also flush Varnish, the gateway cache in front of API v3",
     ),
 ):
     """Clear the tile cache: the database's, then Varnish's.

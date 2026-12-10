@@ -31,7 +31,6 @@ services:
     # Shares the gateway's network namespace, as the containers of the cluster pod do
     network_mode: service:gateway
     environment:
-      - GATEWAY_VCL=api
     volumes:
       - ../services/api-gateway/config:/etc/gateway
   database:
@@ -114,9 +113,6 @@ services:
       # Tile-cache management (admin-only, api/routes/cache.py): the BAN goes
       # straight to the gateway's Varnish, in the network.
       - VARNISH_URL=http://gateway:8000
-      # Verifies the short-lived tile tokens the website mints. Derived from
-      # SECRET_KEY by `macrostrat up` when unset (see compose_env.py).
-      - TILESERVER_SECRET_KEY=${TILESERVER_SECRET_KEY}
       # `/carto-slim` and `/carto` tiles are served from `/map/carto`
       # (locally; each deployed environment switches when ready).
       - CARTO_BUILD=${CARTO_BUILD:-compilation}
@@ -237,8 +233,6 @@ services:
       - NODE_TLS_REJECT_UNAUTHORIZED=0
       # Secret key must be shared with the API that mints the JWT (in this case, the Macrostrat dev API)
       - SECRET_KEY=${SECRET_KEY}
-      # Signs the short-lived tile tokens; must match the tileserver's.
-      - TILESERVER_SECRET_KEY=${TILESERVER_SECRET_KEY}
   # The map-cache service is a prototype caching layer for local map tiles.
   map-cache:
     build: ${MACROSTRAT_MAP_CACHE_SRC:-""}

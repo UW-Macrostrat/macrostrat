@@ -317,7 +317,6 @@ class SourceRoots(_TableCompat, BaseModel):
 
     api: Optional[Path] = None
     api_v3: Optional[Path] = None
-    tileserver: Optional[Path] = None
     corelle: Optional[Path] = None
     web: Optional[Path] = None
     map_cache: Optional[Path] = None
@@ -368,7 +367,7 @@ class EnvironmentSettings(BaseModel):
     tiles_url: Optional[str] = Field(
         None,
         description=(
-            "Public URL of this environment's tileserver. `macrostrat check` "
+            "Public URL of this environment's tile host. `macrostrat check` "
             "skips tile checks without it."
         ),
     )

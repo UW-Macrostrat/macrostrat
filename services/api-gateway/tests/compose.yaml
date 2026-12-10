@@ -37,7 +37,6 @@ services:
     command: varnish
     network_mode: service:gateway
     environment:
-      GATEWAY_VCL: api
       # Small enough for the tests to reach
       TILE_THROTTLE_BURST: "5"
 
@@ -54,7 +53,6 @@ services:
     command: varnish
     network_mode: service:gateway_report
     environment:
-      GATEWAY_VCL: api
       TILE_THROTTLE_BURST: "5"
       TILE_THROTTLE_MODE: report
 
@@ -73,23 +71,6 @@ services:
     <<: *gateway
     command: varnish
     network_mode: service:gateway_split
-    environment:
-      GATEWAY_VCL: api
-
-  # The separate tile cache, until the cluster retires it
-  tile_cache:
-    <<: *gateway
-    command: varnish
-    # Varnish resolves backend hostnames when it compiles the VCL
-    depends_on: [tileserver_core, tileserver_legacy]
-    environment:
-      GATEWAY_VCL: tiles
-      TILESERVER_HOST: tileserver_core
-      TILESERVER_PORT: "8000"
-      TILESERVER_LEGACY_HOST: tileserver_legacy
-      TILESERVER_LEGACY_PORT: "8000"
-    ports:
-      - "127.0.0.1:18081:8000"
 
   api_v2:
     <<: *echo
@@ -109,9 +90,6 @@ services:
   kg:
     <<: *echo
     environment: { NAME: kg }
-  tileserver_core:
-    <<: *echo
-    environment: { NAME: tileserver_core }
   tileserver_legacy:
     <<: *echo
     environment: { NAME: tileserver_legacy }

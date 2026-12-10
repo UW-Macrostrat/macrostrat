@@ -24,9 +24,6 @@ separate storages, `tiles` and `api`, so each evicts on its own;
 throttle, no caching above zoom 14, a one-day lifetime) follow the trailing
 `/{z}/{x}/{y}`, wherever the route sits.
 
-`tiles.vcl` is the separate tile cache the cluster runs until it moves to this
-one; delete it then.
-
 | Path | |
 |---|---|
 | `config/caddy/routes.caddy` | routes shared by both environments |
@@ -34,7 +31,6 @@ one; delete it then.
 | `config/caddy/Caddyfile.cluster` | `:80` and `:8080`; Traefik terminates TLS |
 | `config/caddy/Caddyfile.local` | the `.local` hosts, local CORS, storage, web |
 | `config/varnish/api.vcl` | the cache for /api and the tile host, in the gateway's pod |
-| `config/varnish/tiles.vcl` | the separate tile cache, until the cluster retires it |
 | `bin/gateway` | entrypoint: `caddy`, `varnish`, `reload-caddy`, `reload-varnish`, `validate` |
 
 ## Environment
@@ -47,10 +43,8 @@ one; delete it then.
 | `MACROSTRAT_TILESERVER_LEGACY_HOST` | Caddy | legacy image tileserver; unset answers 502 |
 | `GATEWAY_TILE_HOSTS` | Caddy, cluster | hostnames served as the tile host (`tiles.macrostrat.org`), space-separated |
 | `GATEWAY_API_CACHE` | Caddy, local | `localhost:8080` skips the API cache |
-| `GATEWAY_VCL` | Varnish | `api` (default) or `tiles` |
-| `TILESERVER_HOST`, `TILESERVER_LEGACY_HOST` | Varnish, tiles | backend hosts of the separate tile cache; `_PORT` variants default to 80 |
 | `VARNISH_HTTP_PORT`, `VARNISH_SIZE` | Varnish | listen port (8000) and API storage size (100M) |
-| `VARNISH_TILE_SIZE` | Varnish, api | tile storage size (100M) |
+| `VARNISH_TILE_SIZE` | Varnish | tile storage size (100M) |
 | `TILE_THROTTLE_BURST`, `_SUSTAINED`, `_BLOCK` | Varnish | renders allowed per client in 10 s (1500) and 10 min (10000), and how long a client over either is refused (10m) |
 | `TILE_THROTTLE_MODE` | Varnish | `enforce` (default) answers 429; `report` serves and marks `X-Throttle: would-deny` |
 

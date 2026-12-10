@@ -115,22 +115,23 @@ def _url(request, host, path, cache=None):
     return url
 
 
+@mark.parametrize("cache", CACHE_MODES)
 @mark.parametrize("build", list(CARTO_ADDRESSES))
-def test_carto_addresses_are_byte_identical(request, build):
+def test_carto_addresses_are_byte_identical(request, build, cache):
     """The tile host's legacy address and every /api/v3 address of a carto build
-    serve the same bytes, whichever tile cache mode is asked for."""
+    serve the same bytes in each tile cache mode."""
+    # Within one mode only: a cached tile may predate the data a fresh render reads.
     host, path = CARTO_ADDRESSES[build][0]
-    reference = client.get(_url(request, host, path))
+    reference = client.get(_url(request, host, path, cache))
     assert reference.status_code == 200
     assert reference.headers["Content-Type"] == "application/x-protobuf"
     assert len(reference.content) > 0
 
-    for host, path in CARTO_ADDRESSES[build]:
-        for cache in CACHE_MODES:
-            url = _url(request, host, path, cache)
-            res = client.get(url)
-            assert res.status_code == 200, url
-            assert res.content == reference.content, url
+    for host, path in CARTO_ADDRESSES[build][1:]:
+        url = _url(request, host, path, cache)
+        res = client.get(url)
+        assert res.status_code == 200, url
+        assert res.content == reference.content, url
 
 
 def test_tile_addresses_share_a_cache_entry(base_url, tiles_url):
