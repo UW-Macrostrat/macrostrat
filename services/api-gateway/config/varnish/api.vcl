@@ -63,7 +63,7 @@ sub vcl_recv {
         set req.http.X-Gateway-Tile = "1";
     }
     # Renders count toward the throttle: tiles, and raster reads of any shape.
-    if (req.http.X-Gateway-Tile || req.url ~ "^/v3/(cog|rasters|elevation)/") {
+    if (req.http.X-Gateway-Tile || req.url ~ "^/v3/(cog|rasters|surfaces)/") {
         set req.http.X-Gateway-Render = "1";
     }
 

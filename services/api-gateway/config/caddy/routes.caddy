@@ -93,9 +93,9 @@
 	# Other v3 routes, to each profile's pods. API v3 classifies paths by the
 	# same patterns (`api/profiles.py`); `gateway` defaults the profile hosts.
 	handle_path /v3/* {
-		@v3_raster path_regexp ^/(cog|rasters|elevation)(/|$)
+		@v3_raster path_regexp ^/(cog|rasters|surfaces)(/|$)
 		@v3_tiles {
-			not path_regexp ^/(cog|rasters|elevation)(/|$)
+			not path_regexp ^/(cog|rasters|surfaces)(/|$)
 			path_regexp /[0-9]+/[0-9]+/[0-9]+(@[0-9]+x)?(\.[a-z]+)?$|/tilejson\.json$
 		}
 		handle @v3_raster {

@@ -30,7 +30,6 @@ services:
     command: varnish
     # Shares the gateway's network namespace, as the containers of the cluster pod do
     network_mode: service:gateway
-    environment:
     volumes:
       - ../services/api-gateway/config:/etc/gateway
   database:
@@ -84,6 +83,8 @@ services:
     environment:
       - MACROSTRAT_DATABASE=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB}?sslmode=disable
       - ELEVATION_DATABASE=${ELEVATION_DATABASE_URL}
+      # `/elevation` answers from API v3's COG-backed surface, not the legacy database.
+      - ELEVATION_SERVICE_URL=${ELEVATION_SERVICE_URL:-http://api_v3/surfaces/global-topography}
       - NODE_TLS_REJECT_UNAUTHORIZED=0
       # Point queries that name no `source` follow the tileservers' build.
       - CARTO_BUILD=${CARTO_BUILD:-compilation}

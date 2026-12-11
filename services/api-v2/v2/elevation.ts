@@ -6,8 +6,8 @@ const larkin = require("./larkin");
 Elevation at a point, or along a line.
 
 Two implementations behind one response shape. With `ELEVATION_SERVICE_URL`
-set (e.g. `https://tiles.macrostrat.org/elevation`), the answer comes from the
-tile server's COG-backed elevation service; without it, from the legacy
+set (e.g. `https://macrostrat.org/api/v3/surfaces/global-topography`), the answer
+comes from API v3's COG-backed topography surface; without it, from the legacy
 `elevation` Postgres database — 143 GB of SRTM rasters that the service exists
 to retire. The shapes are kept byte-compatible so `mobile/map_query_v2`,
 `mobile/dashboard` and Rockd need no change:
@@ -61,7 +61,7 @@ async function serviceProfile(start, end) {
     lng: s.lng,
     lat: s.lat,
     // Legacy `d` is ST_DistanceSphere from the western end in km, two decimals.
-    d: Math.round(s.distance / 10) / 1000,
+    d: Math.round(s.distance / 10) / 100,
     elevation: s.elevation ?? null,
   }));
 }

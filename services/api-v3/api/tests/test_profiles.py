@@ -34,7 +34,7 @@ ROUTES_CADDY = (
         ("/rasters/layer/relief/tiles/WebMercatorQuad/3/2/1@2x.png", Profile.raster),
         ("/rasters/layer/relief/WebMercatorQuad/tilejson.json", Profile.raster),
         ("/cog/info", Profile.raster),
-        ("/elevation/point/1,2", Profile.raster),
+        ("/surfaces/global-topography/profile", Profile.raster),
         ("/columns", Profile.api),
         ("/regions/1", Profile.api),
         ("/dev/topology/info", Profile.api),

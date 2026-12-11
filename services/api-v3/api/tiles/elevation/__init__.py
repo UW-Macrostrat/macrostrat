@@ -1,7 +1,7 @@
-"""The elevation service: terrain height and bathymetry at a point or along a line.
+"""The global topography surface: terrain height and bathymetry at a point or along a line.
 
-Two routes, `GET /elevation/point/{lng},{lat}` and `GET /elevation/profile`,
-over two interchangeable backends:
+Two routes, `GET /surfaces/global-topography/point/{lng},{lat}` and
+`GET /surfaces/global-topography/profile`, over two interchangeable backends:
 
 - **cog** — `macrostrat.raster_layers.sample_point` / `sample_line` over the
   `raster_layers` index: choose the rasters closest to the requested scale, read
@@ -12,21 +12,17 @@ over two interchangeable backends:
 
 Which one answers is decided per environment, not per deploy: the COG backend
 is used as soon as the index holds an elevation layer, and the legacy backend
-until then, wherever `ELEVATION_DATABASE_URL` points at the old database. That
+until then, wherever `ELEVATION_DATABASE_URL` points at the old database. With
+neither, the routes answer 503 rather than a null that reads as "no coverage". That
 is what lets the legacy API switch to this service *before* any COG layer
 exists, with identical answers, and each environment migrate by registering
 layers. `?backend=cog|legacy` forces one, which is how parity is checked: two
 answers from one server.
 
-Mounted at `/elevation`, not under `/rasters`: the mosaic routes at
-`/rasters/layer/elevation` are titiler's, shaped for raster debugging, and stay
-exactly as titiler defines them. These are the *service* — a plain JSON shape a
-legacy pass-through reshapes trivially.
-
-It lives in the tile server rather than in api-v3 because this is a raster read
-with a JSON response instead of a PNG one: the raster libraries, the index
-connection and the GDAL cache knobs are all here already. Should v3 present
-elevation, it proxies.
+A surface is a named horizon whose value is an elevation in metres, so the
+path names the horizon and every surface answers in the same shape; global
+topography is the first. Each of its index layers can still be viewed alone at
+`/rasters/layer/<slug>`.
 
 The data is public (OpenTopography's SRTM products), so the routes are not
 behind a delegated-token scope, unlike the `/rasters/*` mosaics.
@@ -36,7 +32,7 @@ from os import environ
 from time import monotonic
 from typing import Literal, Optional
 
-from fastapi import APIRouter, FastAPI, HTTPException, Path, Query
+from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 
 from macrostrat.utils import get_logger
@@ -48,25 +44,29 @@ log = get_logger(__name__)
 
 __all__ = [
     "ELEVATION_LAYERS",
-    "ELEVATION_PREFIX",
+    "TOPOGRAPHY_PREFIX",
     "register_elevation_routes",
     "build_elevation_router",
     "supports_elevation",
 ]
 
 # The indexed layers composited for elevation, finest first. Registered by the
-# `Topography` pipeline in `data-integration`: SRTM GL1 (1 arcsec, land only,
-# ocean stored as 0 and masked by a nodata override) over SRTM15+ (15 arcsec,
-# global topography *and* bathymetry). Layer order is the outer priority key;
-# the scale window decides within it.
-ELEVATION_LAYERS = ["srtm-gl1", "srtm15plus"]
+# `Topography` pipeline in `data-integration`: Copernicus GLO-30 (all land, poles
+# included) over SRTM GL1 (fills any unreleased Copernicus tile), both with the
+# sea stored as 0 and masked by a nodata override, over GEBCO 2023 (15 arcsec,
+# global topography *and* bathymetry, overviews intact to ~30 km). Layer order
+# is the outer priority key; the scale window decides within it.
+ELEVATION_LAYERS = ["cop30", "srtm-gl1", "gebco-2023"]
 
-ELEVATION_PREFIX = "/elevation"
+TOPOGRAPHY_PREFIX = "/surfaces/global-topography"
 
 # The legacy service sampled 201 points; a client may ask for more, within
 # reason. Windows are read at the sample spacing, so cost grows with samples.
 DEFAULT_SAMPLES = 201
 MAX_SAMPLES = 2000
+# Read rasters only at or above their minzoom, as the tile routes do: native
+# reads. With 3, 2000 samples over 6,000 km opened 94 COP30 tiles.
+ZOOM_TOLERANCE = 0
 
 # How long "does the index hold an elevation layer?" is remembered. Registering
 # a layer is a rare, deliberate act, and this is checked on every request.
@@ -143,7 +143,8 @@ class ElevationBackends:
 
     Automatic selection prefers the index as soon as it holds any elevation
     layer, and falls back to the legacy database while it does not. Readiness
-    is one small query, remembered for `READINESS_TTL`.
+    is one small query, remembered for `READINESS_TTL`. An index without
+    elevation layers is not a backend.
     """
 
     def __init__(
@@ -158,7 +159,7 @@ class ElevationBackends:
     @property
     def available(self) -> list[str]:
         found = []
-        if self.index is not None:
+        if self.cog_ready():
             found.append("cog")
         if self.legacy is not None:
             found.append("legacy")
@@ -180,18 +181,25 @@ class ElevationBackends:
             if requested not in self.available:
                 raise HTTPException(
                     status_code=503,
-                    detail=f"The {requested} elevation backend is not configured here",
+                    detail=f"The {requested} elevation backend is not configured here"
+                    + self._missing_layers(),
                 )
             return requested
         if self.cog_ready():
             return "cog"
         if self.legacy is not None:
             return "legacy"
-        if self.index is not None:
-            # No layers yet and no legacy database: answer honestly with nulls.
-            return "cog"
         raise HTTPException(
-            status_code=503, detail="No elevation backend is configured"
+            status_code=503,
+            detail="No elevation backend is configured" + self._missing_layers(),
+        )
+
+    def _missing_layers(self) -> str:
+        if self.index is None:
+            return ""
+        return (
+            ": the raster index holds none of the elevation layers "
+            f"({', '.join(self.layers)})"
         )
 
 
@@ -229,6 +237,10 @@ def build_elevation_router(
             layer=asset.layer, raster=asset.slug, resolution=resolution
         )
 
+    def _asset_count(response: Response, assets) -> None:
+        # Same header as the tile routes: what the read cost, in files.
+        response.headers["X-Asset-Count"] = str(sum(a is not None for a in assets))
+
     backend_param = Query(
         None,
         description=(
@@ -244,6 +256,7 @@ def build_elevation_router(
         summary="Elevation at a point",
     )
     def point(
+        response: Response,
         lng: float = Path(description="Longitude, WGS84", ge=-180, le=180),
         lat: float = Path(description="Latitude, WGS84", ge=-90, le=90),
         resolution: Optional[float] = Query(
@@ -273,7 +286,16 @@ def build_elevation_router(
                 source=_legacy_source(sample),
                 backend=chosen,
             )
-        sample = sample_point(index, backends.layers, lng, lat, resolution=resolution)
+        sample = sample_point(
+            index,
+            backends.layers,
+            lng,
+            lat,
+            resolution=resolution,
+            zoom_tolerance=ZOOM_TOLERANCE,
+        )
+        # Undercounts a fall-through: `sample_point` reports only the answering raster.
+        _asset_count(response, [sample.source])
         return ElevationPoint(
             lng=lng,
             lat=lat,
@@ -288,6 +310,7 @@ def build_elevation_router(
         summary="Elevation along a line",
     )
     def profile(
+        response: Response,
         start_lng: float = Query(ge=-180, le=180),
         start_lat: float = Query(ge=-90, le=90),
         end_lng: float = Query(ge=-180, le=180),
@@ -295,23 +318,14 @@ def build_elevation_router(
         samples: int = Query(
             DEFAULT_SAMPLES, ge=2, le=MAX_SAMPLES, description="Evenly spaced samples"
         ),
-        resolution: Optional[float] = Query(
-            None,
-            gt=0,
-            description=(
-                "Target ground sample distance in metres. Defaults to the sample "
-                "spacing, which is what lets a long profile read a coarse dataset "
-                "from its overviews instead of opening every fine tile it crosses "
-                "(raster index only)."
-            ),
-        ),
         backend: Optional[Backend] = backend_param,
     ):
         """Elevation at evenly spaced points from start to end.
 
         Points are interpolated linearly in longitude and latitude, in the order
         given; distances are great-circle, from the start. Not split at the
-        antimeridian.
+        antimeridian. Read at the sample spacing, so a long profile comes off a
+        coarse dataset's overviews rather than every fine tile it crosses.
         """
         if abs(end_lng - start_lng) > 180:
             raise HTTPException(
@@ -354,9 +368,10 @@ def build_elevation_router(
             (start_lng, start_lat),
             (end_lng, end_lat),
             samples=samples,
-            resolution=resolution,
+            zoom_tolerance=ZOOM_TOLERANCE,
         )
         mid_lat = (start_lat + end_lat) / 2
+        _asset_count(response, result.assets)
         return ElevationProfile(
             samples=[
                 ProfileSample(
@@ -383,7 +398,7 @@ def register_elevation_routes(
     database_url: Optional[str] = None,
     legacy_url: Optional[str] = None,
 ) -> bool:
-    """Mount the elevation service at `/elevation`. Returns whether it was.
+    """Mount the global topography surface. Returns whether it was.
 
     `database_url` is the raster index (`DATABASE_URL`); `legacy_url` the old
     `elevation` database (`ELEVATION_DATABASE_URL`). Either alone is enough to
@@ -416,7 +431,7 @@ def register_elevation_routes(
 
     app.include_router(
         build_elevation_router(index, legacy),
-        prefix=ELEVATION_PREFIX,
-        tags=["Elevation"],
+        prefix=TOPOGRAPHY_PREFIX,
+        tags=["Surfaces"],
     )
     return True
