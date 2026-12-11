@@ -42,7 +42,6 @@
 		|| path('/cache/footprints/*')
 		|| path('/cog/*')
 		|| path('/rasters/*')
-		|| path('/elevation/*')
 		|| path('/version', '/health', '/docs', '/redoc', '/openapi.json')
 		CEL
 	handle @tileserver {

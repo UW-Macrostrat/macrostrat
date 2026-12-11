@@ -475,7 +475,7 @@ class Profiles(unittest.TestCase):
             "/api/v3/rasters/layer/relief/tiles/WebMercatorQuad/3/2/1.png",
             "/api/v3/rasters/layer/relief/WebMercatorQuad/tilejson.json",
             "/api/v3/cog/info?url=x",
-            "/api/v3/elevation/point/1,2",
+            "/api/v3/surfaces/global-topography/point/1,2",
         ):
             with self.subTest(path=path):
                 self.assertProfile(path, "api_v3_raster")

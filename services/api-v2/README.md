@@ -84,7 +84,7 @@ Required databases (version 1):
 
 - MariaDB - macrostrat
 - Postgres - burwell, alice, wof, elevation
-  - `elevation` is optional once `ELEVATION_SERVICE_URL` points at the tile server's `/elevation` service
+  - `elevation` is optional once `ELEVATION_SERVICE_URL` points at API v3's `/surfaces/global-topography`
 
 ## Running
 

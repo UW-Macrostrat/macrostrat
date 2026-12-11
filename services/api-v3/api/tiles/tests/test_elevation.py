@@ -2,7 +2,7 @@
 
 Two layers in the shape of the real arrangement: a fine int16 land tile whose
 sea is stored as 0 (SRTM GL1) over a coarse float32 global layer with NaN
-nodata (SRTM15+). What is asserted is which raster answers and that water
+nodata. What is asserted is which raster answers and that water
 falls through — the sampling arithmetic itself is tested in
 `macrostrat.raster_layers`.
 """
@@ -19,7 +19,9 @@ pytest.importorskip("macrostrat.raster_layers.sampling")
 
 # The two layer slugs the service composites, finest first — mirrored from
 # `api.tiles.elevation.ELEVATION_LAYERS` and asserted equal below.
-ELEVATION_LAYERS = ["srtm-gl1", "srtm15plus"]
+ELEVATION_LAYERS = ["cop30", "srtm-gl1", "gebco-2023"]
+# The fixtures fill the finest and the global layer, leaving one between empty.
+LAND_LAYER, GLOBAL_LAYER = ELEVATION_LAYERS[0], ELEVATION_LAYERS[-1]
 
 FINE_BOUNDS = (-105.0, 40.0, -104.9, 40.1)
 FINE_OCEAN = (-105.0, 40.0, -104.97, 40.1)
@@ -40,13 +42,13 @@ def elevation_app(app, test_database_url):
     """
     from api.tiles.elevation import ELEVATION_LAYERS as declared
     from api.tiles.elevation import (
-        ELEVATION_PREFIX,
+        TOPOGRAPHY_PREFIX,
         register_elevation_routes,
     )
 
     assert declared == ELEVATION_LAYERS
     mounted = any(
-        getattr(r, "path", "").startswith(ELEVATION_PREFIX + "/") for r in app.routes
+        getattr(r, "path", "").startswith(TOPOGRAPHY_PREFIX + "/") for r in app.routes
     )
     if not mounted:
         assert register_elevation_routes(app, database_url=test_database_url)
@@ -82,7 +84,7 @@ def elevation_data(db, tmp_path_factory):
     index = RasterIndex(db.engine)
     if not index.schema_exists():
         index.create_schema()
-    land, global_ = ELEVATION_LAYERS
+    land, global_ = LAND_LAYER, GLOBAL_LAYER
     index.register_layer(land, name="Fine land tiles")
     index.register_layer(global_, name="Coarse global layer")
     index.add_raster(fine, layer=land, slug="fine")
@@ -94,44 +96,112 @@ def elevation_data(db, tmp_path_factory):
 class TestMounting:
     def test_routes_are_registered(self, elevation_app):
         paths = {getattr(r, "path", "") for r in elevation_app.routes}
-        assert "/elevation/point/{lng},{lat}" in paths
-        assert "/elevation/profile" in paths
-
-    def test_the_raster_view_is_declared(self, elevation_app):
-        """The same layers are also a mosaic under `/rasters/layer/elevation`."""
-        from api.tiles.rasters import raster_layer_configs
-
-        config = next(c for c in raster_layer_configs() if c.slug == "elevation")
-        assert config.layer_slugs == ELEVATION_LAYERS
-        assert config.resampling == "bilinear"
-        assert config.class_filtering is False
-        assert config.backend_options == {"scale_aware": True}
+        assert "/surfaces/global-topography/point/{lng},{lat}" in paths
+        assert "/surfaces/global-topography/profile" in paths
 
     def test_routes_are_public(self, client, elevation_app, elevation_data):
         """Public data, public route — unlike the `/rasters/*` mosaics."""
-        response = client.get("/elevation/point/{},{}".format(*LAND))
+        response = client.get("/surfaces/global-topography/point/{},{}".format(*LAND))
         assert response.status_code == 200
+
+
+class TestLayerTiles:
+    """The by-name mosaic route, over the test layer's one fine raster."""
+
+    BASE = f"/rasters/layer/{LAND_LAYER}"
+
+    @pytest.fixture(scope="class")
+    def layer_client(self, elevation_data):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from api.tiles.rasters import NAMED_LAYER_PREFIX, _named_layer_router
+
+        app = FastAPI()
+        app.include_router(
+            _named_layer_router(elevation_data, NAMED_LAYER_PREFIX),
+            prefix=NAMED_LAYER_PREFIX,
+        )
+        return TestClient(app)
+
+    @pytest.fixture(scope="class")
+    def zooms(self, layer_client):
+        tilejson = layer_client.get(f"{self.BASE}/WebMercatorQuad/tilejson.json")
+        return tilejson.json()["minzoom"], tilejson.json()["maxzoom"]
+
+    def tile_path(self, z):
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(*LAND, z)
+        return f"{self.BASE}/tiles/WebMercatorQuad/{z}/{t.x}/{t.y}"
+
+    def test_a_tile_counts_the_files_it_read(self, layer_client, zooms):
+        """`X-Asset-Count` is how a multi-file layer's tile cost is seen."""
+        response = layer_client.get(self.tile_path(zooms[1]) + ".png")
+        assert response.status_code == 200
+        assert response.headers["x-asset-count"] == "1"
+        assert "x-assets" not in response.headers
+        listed = layer_client.get(self.tile_path(zooms[1]) + "/assets").json()
+        assert [h.rsplit("/", 1)[-1] for h in listed] == ["fine.tif"]
+
+    def test_tiles_outside_the_advertised_zooms_are_404(self, layer_client, zooms):
+        minzoom, maxzoom = zooms
+        for z in (minzoom, maxzoom):
+            assert layer_client.get(self.tile_path(z) + ".png").status_code == 200
+        below = layer_client.get(self.tile_path(minzoom - 1) + ".png")
+        assert below.status_code == 404
+        assert f"z{minzoom}" in below.json()["detail"]
+        above = layer_client.get(self.tile_path(maxzoom + 1) + ".png")
+        assert above.status_code == 404
+
+    def test_tile_info_reports_scale_and_floor(self, layer_client, zooms):
+        def info(z):
+            response = layer_client.get(self.tile_path(z) + "/info")
+            assert response.status_code == 200
+            return response.json()
+
+        native = info(zooms[1])
+        fine = native["assets"][0]
+        assert fine["slug"] == "fine"
+        assert fine["floor"] == fine["minzoom"] - 3
+        assert native["selection"]["rendered"]
+
+        past = info(fine["maxzoom"] + 2)
+        assert past["assets"][0]["scale"] == "overzoomed"
+        assert past["assets"][0]["excess"] == 0.25
+        assert not past["selection"]["rendered"]
+
+        coarse = info(0)
+        assert coarse["selection"]["asset_count"] == 0
+        assert coarse["selection"]["below_floor"] == 1
+        assert not coarse["selection"]["rendered"]
 
 
 class TestPoint:
     def test_land(self, client, elevation_app, elevation_data):
-        data = client.get("/elevation/point/{},{}".format(*LAND)).json()
+        data = client.get(
+            "/surfaces/global-topography/point/{},{}".format(*LAND)
+        ).json()
         assert 1000 <= data["elevation"] <= 1127
-        assert data["source"]["layer"] == ELEVATION_LAYERS[0]
+        assert data["source"]["layer"] == LAND_LAYER
         assert data["source"]["raster"] == "fine"
         assert data["source"]["resolution"] > 0
 
     def test_sea_falls_through_to_bathymetry(
         self, client, elevation_app, elevation_data
     ):
-        data = client.get("/elevation/point/{},{}".format(*SEA)).json()
+        response = client.get("/surfaces/global-topography/point/{},{}".format(*SEA))
+        data = response.json()
         assert data["elevation"] < 0
-        assert data["source"]["layer"] == ELEVATION_LAYERS[1]
+        assert data["source"]["layer"] == GLOBAL_LAYER
+        assert response.headers["x-asset-count"] == "1"
 
     def test_nothing_there_is_null_not_an_error(
         self, client, elevation_app, elevation_data
     ):
-        response = client.get("/elevation/point/{},{}".format(*NOWHERE))
+        response = client.get(
+            "/surfaces/global-topography/point/{},{}".format(*NOWHERE)
+        )
         assert response.status_code == 200
         data = response.json()
         assert data["elevation"] is None
@@ -140,25 +210,37 @@ class TestPoint:
     def test_the_index_answers_once_it_holds_a_layer(
         self, client, elevation_app, elevation_data
     ):
-        data = client.get("/elevation/point/{},{}".format(*LAND)).json()
+        data = client.get(
+            "/surfaces/global-topography/point/{},{}".format(*LAND)
+        ).json()
         assert data["backend"] == "cog"
 
     def test_a_coarse_resolution_reads_the_coarse_product(
         self, client, elevation_app, elevation_data
     ):
         data = client.get(
-            "/elevation/point/{},{}".format(*LAND), params={"resolution": 5000}
+            "/surfaces/global-topography/point/{},{}".format(*LAND),
+            # z6 at 40°: the coarse raster's own scale, as native reads require.
+            params={"resolution": 2000},
         ).json()
         assert data["source"]["raster"] == "coarse"
 
     def test_out_of_range_coordinates(self, client, elevation_app):
-        assert client.get("/elevation/point/200,40").status_code == 422
+        assert client.get("/surfaces/global-topography/point/200,40").status_code == 422
 
 
 class TestProfile:
+    def test_profiles_are_read_at_their_spacing(self, elevation_app):
+        """Only points take `?resolution=`: a finer read than the spacing gains nothing."""
+        paths = elevation_app.openapi()["paths"]
+        profile = paths["/surfaces/global-topography/profile"]["get"]
+        point = paths["/surfaces/global-topography/point/{lng},{lat}"]["get"]
+        assert "resolution" not in {p["name"] for p in profile["parameters"]}
+        assert "resolution" in {p["name"] for p in point["parameters"]}
+
     def test_across_the_coast(self, client, elevation_app, elevation_data):
         response = client.get(
-            "/elevation/profile",
+            "/surfaces/global-topography/profile",
             params=dict(
                 start_lng=-104.995, start_lat=40.05, end_lng=-104.905, end_lat=40.05
             ),
@@ -171,12 +253,13 @@ class TestProfile:
         assert all(s["elevation"] is not None for s in data["samples"])
         assert data["samples"][0]["source"]["raster"] == "coarse"
         assert data["samples"][-1]["source"]["raster"] == "fine"
-        assert {s["layer"] for s in data["sources"]} == set(ELEVATION_LAYERS)
+        assert {s["layer"] for s in data["sources"]} == {LAND_LAYER, GLOBAL_LAYER}
+        assert response.headers["x-asset-count"] == "2"
 
     def test_order_is_preserved(self, client, elevation_app, elevation_data):
         """East to west stays east to west; the legacy API reorders, this does not."""
         data = client.get(
-            "/elevation/profile",
+            "/surfaces/global-topography/profile",
             params=dict(
                 start_lng=-104.905,
                 start_lat=40.05,
@@ -191,13 +274,14 @@ class TestProfile:
         params = dict(start_lng=0, start_lat=0, end_lng=1, end_lat=1)
         assert (
             client.get(
-                "/elevation/profile", params={**params, "samples": 1}
+                "/surfaces/global-topography/profile", params={**params, "samples": 1}
             ).status_code
             == 422
         )
         assert (
             client.get(
-                "/elevation/profile", params={**params, "samples": 5000}
+                "/surfaces/global-topography/profile",
+                params={**params, "samples": 5000},
             ).status_code
             == 422
         )
@@ -206,13 +290,14 @@ class TestProfile:
         self, client, elevation_app, elevation_data
     ):
         data = client.get(
-            "/elevation/profile",
+            "/surfaces/global-topography/profile",
             params=dict(
                 start_lng=-105.45,
                 start_lat=39.55,
                 end_lng=-104.55,
                 end_lat=40.45,
-                samples=20,
+                # ~2.2 km spacing: z6, the coarse raster's own scale.
+                samples=60,
             ),
         ).json()
         assert [s["raster"] for s in data["sources"]] == ["coarse"]
@@ -363,7 +448,7 @@ class TestSelection:
 
         backends = ElevationBackends(self.FakeIndex(["emit-minerals"]), legacy=object())
         assert backends.choose(None) == "legacy"
-        backends = ElevationBackends(self.FakeIndex(["srtm15plus"]), legacy=object())
+        backends = ElevationBackends(self.FakeIndex(["gebco-2023"]), legacy=object())
         assert backends.choose(None) == "cog"
 
     def test_readiness_is_remembered(self):
@@ -375,7 +460,14 @@ class TestSelection:
             backends.choose(None)
         assert index.calls == 1
 
-    def test_index_alone_answers_even_when_empty(self):
+    def test_an_index_without_elevation_layers_is_a_503(self):
+        from fastapi import HTTPException
+
         from api.tiles.elevation import ElevationBackends
 
-        assert ElevationBackends(self.FakeIndex([]), legacy=None).choose(None) == "cog"
+        backends = ElevationBackends(self.FakeIndex(["emit-minerals"]), legacy=None)
+        for requested in (None, "cog"):
+            with pytest.raises(HTTPException) as err:
+                backends.choose(requested)
+            assert err.value.status_code == 503
+            assert "cop30" in err.value.detail
