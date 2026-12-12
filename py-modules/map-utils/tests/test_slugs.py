@@ -1,8 +1,10 @@
 from pytest import mark, raises
 
 from macrostrat.map_utils.slugs import (
+    MAX_STAGING_SLUG,
     InvalidSlug,
     check_slug,
+    check_staging_slug,
     slug_forms,
     slugify,
     staging_table,
@@ -49,3 +51,15 @@ def test_selectors_try_the_name_as_typed_first():
         "arizona-mine mountain",
     )
     assert slug_forms("ngs-*") == ("ngs-*",)
+
+
+def test_staging_slug_length():
+    """A longer slug failed at the spatial index, after its maps.sources row."""
+    longest = "a" * MAX_STAGING_SLUG
+    assert MAX_STAGING_SLUG == 41
+    assert len(f"idx_{staging_table(longest, 'polygons')}_geometry") == 63
+    assert check_staging_slug(longest) == longest
+    with raises(InvalidSlug, match="42 characters"):
+        check_staging_slug(longest + "a")
+    with raises(InvalidSlug, match="kebab-case"):
+        check_staging_slug("Not_Kebab")

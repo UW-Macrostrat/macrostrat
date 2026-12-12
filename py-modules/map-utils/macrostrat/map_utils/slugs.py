@@ -34,6 +34,22 @@ def check_slug(slug: str) -> str:
     )
 
 
+#: The longest slug `maps ingest` can stage. GeoPandas names the spatial index
+#: `idx_<prefix>_polygons_geometry`, and Postgres identifiers stop at 63 bytes.
+MAX_STAGING_SLUG = 63 - len("idx_") - len("_polygons") - len("_geometry")
+
+
+def check_staging_slug(slug: str) -> str:
+    """`check_slug`, and that the slug's staging tables can be indexed."""
+    check_slug(slug)
+    if len(slug) > MAX_STAGING_SLUG:
+        raise InvalidSlug(
+            f"Map slug {slug!r} is {len(slug)} characters; staging tables allow "
+            f"{MAX_STAGING_SLUG} (their index names must fit Postgres's 63)"
+        )
+    return slug
+
+
 def is_slug(slug: str) -> bool:
     return _SLUG.match(slug) is not None
 
