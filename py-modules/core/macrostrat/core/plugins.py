@@ -8,6 +8,7 @@ composition root such as macrostrat-pyroot. Plugins import this module only for
 type checking.
 """
 
+import shlex
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Optional
@@ -16,7 +17,8 @@ if TYPE_CHECKING:
     from typer import Typer
 
 #: Raised only for additive changes; a plugin checks ``host.api_version >= N``.
-API_VERSION = 1
+#: 2: ``EnvironmentView.kubectl_command``.
+API_VERSION = 2
 
 ENTRY_POINT_GROUP = "macrostrat.plugins"
 
@@ -35,6 +37,8 @@ class EnvironmentView:
     name: str
     env_class: str
     backend: str
+    # `kubectl_command`, split: the wrapper that reaches this environment's cluster.
+    kubectl_command: tuple[str, ...] = ("kubectl",)
 
 
 class HostContext:
@@ -64,6 +68,9 @@ class HostContext:
             name=name,
             env_class=settings.policy.env_class.value,
             backend=getattr(backend, "value", backend),
+            kubectl_command=tuple(
+                shlex.split(getattr(settings, "kubectl_command", None) or "kubectl")
+            ),
         )
 
     def require_read(self, env: str, *, action: str) -> None:
