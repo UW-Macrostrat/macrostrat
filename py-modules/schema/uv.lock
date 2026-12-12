@@ -452,7 +452,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-app-frame"
-version = "3.2.0"
+version = "3.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-utils" },
@@ -462,9 +462,9 @@ dependencies = [
     { name = "toposort" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/15/49/ea3194ac6c98d15f29732d74f3b85fb5cc92a84824e7ed174bd856e7ea0a/macrostrat_app_frame-3.2.0.tar.gz", hash = "sha256:c6bc30a37b39114830436928a5eb4dc3e663c6aa225ddab3734e063c2a48cafe", size = 46179, upload-time = "2026-11-17T10:32:46.479Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/4f/7b526916825e0fbe5ca0ef258597f55b249170016283886754785ac2d7e5/macrostrat_app_frame-3.3.1.tar.gz", hash = "sha256:41ccf187fa6c1e889d2a7055e0c3626008731ed9acddb8ea53145bc4da23103c", size = 47621, upload-time = "2026-12-12T07:35:27.669Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3e/e4/b838b10fa83881a2b255c2ff9f122cf2fbb482c28eb718036891d63993df/macrostrat_app_frame-3.2.0-py3-none-any.whl", hash = "sha256:5340737d62c57ec6e10bc70bb02e8dd77d9711fcee80b1a0d985efa5380260e5", size = 57367, upload-time = "2026-11-17T10:32:45.426Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/bf/a540b5c7ac250d9dab22006d00c87f7b2781e73cd7a1904711a509320b66/macrostrat_app_frame-3.3.1-py3-none-any.whl", hash = "sha256:fb745d97f0038fb101d3375613408bb75069374d545c44a07c1323e55fca47eb", size = 58896, upload-time = "2026-12-12T07:35:26.816Z" },
 ]
 
 [[package]]
@@ -486,7 +486,7 @@ dependencies = [
 requires-dist = [
     { name = "click", specifier = ">=8.1.0,<10" },
     { name = "dynaconf", specifier = ">=3.1.12,<4" },
-    { name = "macrostrat-app-frame", specifier = ">=3.2.0,<4" },
+    { name = "macrostrat-app-frame", specifier = ">=3.3.1,<4" },
     { name = "macrostrat-database", specifier = ">=4.6.1,<5" },
     { name = "pydantic", specifier = ">=2.5,<3" },
     { name = "python-dotenv", specifier = ">=1.0.0,<2" },
@@ -586,7 +586,7 @@ dependencies = [
 requires-dist = [
     { name = "click", specifier = ">=8.1.0,<10" },
     { name = "httpx", specifier = ">=0.28.1" },
-    { name = "macrostrat-app-frame", specifier = ">=3.2.0,<4" },
+    { name = "macrostrat-app-frame", specifier = ">=3.3.1,<4" },
     { name = "macrostrat-core", editable = "../core" },
     { name = "macrostrat-database", specifier = ">=4.6.0,<5" },
     { name = "macrostrat-map-topology", extras = ["topology"], editable = "../map-topology" },
