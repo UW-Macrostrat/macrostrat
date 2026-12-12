@@ -93,6 +93,21 @@ def test_the_active_environment_and_its_system_panel(monkeypatch):
     assert host.active.name == "development"
     assert host.active.backend == "kubernetes"
     assert host.system_panel == "System (Kubernetes)"
+    assert host.active.kubectl_command == ("kubectl",)
+
+
+def test_plugins_get_the_environment_s_kubectl_command(monkeypatch):
+    import macrostrat.core.database as database
+
+    settings = SimpleNamespace(
+        backend="kubernetes",
+        kubectl_command="tigr --context tiger",
+        policy=SimpleNamespace(env_class=SimpleNamespace(value="development")),
+    )
+    monkeypatch.setattr(database, "_settings_for_env", lambda env: settings)
+
+    host = HostContext(main_app=Typer(), db_app=Typer(), active="development")
+    assert host.active.kubectl_command == ("tigr", "--context", "tiger")
 
 
 def test_no_active_environment():
