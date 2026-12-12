@@ -13,6 +13,8 @@ ENV UV_COMPILE_BYTECODE=1
 # the settings titiler's own images ship to avoid that. `CPL_VSIL_CURL_CACHE_SIZE`
 # is the cross-open byte cache that makes a re-read of a file already touched
 # cost milliseconds — headers included — so it is sized to hold many of them.
+# Only serial range reads use that cache; GDAL's parallel multi-range path
+# bypasses it, so a repeated tile re-downloaded every block.
 # `CPL_VSIL_CURL_ALLOWED_EXTENSIONS` is deliberately not set: it would break the
 # generic `/cog` route for anything that is not a `.tif`.
 ENV GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR \
@@ -20,6 +22,7 @@ ENV GDAL_DISABLE_READDIR_ON_OPEN=EMPTY_DIR \
     GDAL_HTTP_VERSION=2 \
     GDAL_HTTP_MULTIPLEX=YES \
     GDAL_HTTP_MERGE_CONSECUTIVE_RANGES=YES \
+    GDAL_HTTP_MULTIRANGE=SERIAL \
     CPL_VSIL_CURL_CACHE_SIZE=536870912 \
     GDAL_CACHEMAX=512 \
     VSI_CACHE=TRUE \

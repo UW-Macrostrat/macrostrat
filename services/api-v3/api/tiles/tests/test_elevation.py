@@ -144,6 +144,31 @@ class TestLayerTiles:
         listed = layer_client.get(self.tile_path(zooms[1]) + "/assets").json()
         assert [h.rsplit("/", 1)[-1] for h in listed] == ["fine.tif"]
 
+    def test_contours_are_a_vector_tile(self, layer_client, zooms):
+        import mapbox_vector_tile
+
+        minzoom, maxzoom = zooms
+        response = layer_client.get(
+            self.tile_path(maxzoom).replace("/tiles/WebMercatorQuad/", "/contours/"),
+            params={"interval": 1},
+        )
+        assert response.status_code == 200
+        assert response.headers["x-asset-count"] == "1"
+        lines = mapbox_vector_tile.decode(response.content)["contours"]["features"]
+        assert lines and all(f["properties"]["ele"] % 1 == 0 for f in lines)
+        below = self.tile_path(minzoom - 1).replace(
+            "/tiles/WebMercatorQuad/", "/contours/"
+        )
+        assert layer_client.get(below).status_code == 404
+
+    def test_summary_counts_without_footprints(self, layer_client):
+        whole = layer_client.get(f"{self.BASE}/summary").json()
+        assert whole["rasters"] == 1
+        west, south, east, north = whole["bounds"]
+        assert west <= LAND[0] <= east and south <= LAND[1] <= north
+        none = layer_client.get(f"{self.BASE}/summary?datasets=nope").json()
+        assert none == {"rasters": 0, "bounds": None}
+
     def test_tiles_outside_the_advertised_zooms_are_404(self, layer_client, zooms):
         minzoom, maxzoom = zooms
         for z in (minzoom, maxzoom):
@@ -471,3 +496,18 @@ class TestSelection:
                 backends.choose(requested)
             assert err.value.status_code == 503
             assert "cop30" in err.value.detail
+
+
+def test_contour_levels_on_a_ramp():
+    """Lines fall at each interval across a ramp, with every fifth an index line."""
+    import mapbox_vector_tile
+    import numpy as np
+
+    from api.tiles.rasters.contours import BUFFER, TILE, contour_tile
+
+    size = TILE + 2 * BUFFER
+    ramp = np.ma.masked_array(np.tile(np.linspace(0, 1000, size), (size, 1)))
+    lines = mapbox_vector_tile.decode(contour_tile(ramp, 100))["contours"]["features"]
+    levels = {f["properties"]["ele"]: f["properties"]["index"] for f in lines}
+    assert set(range(100, 1000, 100)) <= set(levels)
+    assert levels[500] and not levels[300]

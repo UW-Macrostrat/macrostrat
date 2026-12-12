@@ -107,11 +107,22 @@ def raster_layer_configs():
     """
     from macrostrat.raster_layers import RasterLayerConfig
 
+    from ..elevation import ELEVATION_LAYERS, ZOOM_TOLERANCE
+
     # Continuous 1° products; their tiles stop at the advertised minzoom (8).
     one_degree = dict(resampling="bilinear", class_filtering=False)
     return [
         RasterLayerConfig(slug="cop30", title="Copernicus GLO-30", **one_degree),
         RasterLayerConfig(slug="srtm-gl1", title="SRTM GL1", **one_degree),
+        # The surface routes' layers as one picture. Native reads only: the
+        # composite advertises GEBCO's z0, where COP30 would open thousands of files.
+        RasterLayerConfig(
+            slug="global-topography",
+            layers=ELEVATION_LAYERS,
+            title="Global topography",
+            backend_options=dict(zoom_tolerance=ZOOM_TOLERANCE),
+            **one_degree,
+        ),
     ]
 
 
@@ -228,6 +239,8 @@ def _layer_router(config, index, prefix: str):
 
     from macrostrat.raster_layers import RasterMosaicFactory, fixed_layers
 
+    from .contours import add_contour_route
+    from .summary import add_summary_route
     from .tile_info import add_tile_info_route
 
     overrides = {}
@@ -253,6 +266,8 @@ def _layer_router(config, index, prefix: str):
     )
     _limit_to_advertised_zooms(factory, index)
     add_tile_info_route(factory, index)
+    add_summary_route(factory, index)
+    add_contour_route(factory)
     return factory.router
 
 
@@ -275,6 +290,8 @@ def _named_layer_router(index, prefix: str):
 
     from macrostrat.raster_layers import RasterMosaicFactory
 
+    from .contours import add_contour_route
+    from .summary import add_summary_route
     from .tile_info import add_tile_info_route
 
     factory = RasterMosaicFactory(
@@ -292,6 +309,8 @@ def _named_layer_router(index, prefix: str):
     )
     _limit_to_advertised_zooms(factory, index)
     add_tile_info_route(factory, index)
+    add_summary_route(factory, index)
+    add_contour_route(factory)
     return factory.router
 
 
