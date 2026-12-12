@@ -38,6 +38,26 @@ console = Console()
 PIPELINES = ("gems", ".tsv", ".csv", ".xls", ".xlsx", ".gpkg", "none")
 
 
+def copy_safe_columns(columns) -> list[str]:
+    """Column names with `%` spelled out, as `to_postgis` cannot write one.
+
+    GeoPandas doubles a percent sign in the column list of its COPY statement,
+    and psycopg 3 passes the doubled name through, so a field such as
+    `Overdispersion (%)` failed with `column "overdispersion (%%)" does not
+    exist` after the table had been created. A name this collides with gets a
+    numeric suffix.
+    """
+    safe: list[str] = []
+    for column in columns:
+        name = base = str(column).replace("%", "pct")
+        n = 2
+        while name in safe or (name != column and name in columns):
+            name = f"{base}_{n}"
+            n += 1
+        safe.append(name)
+    return safe
+
+
 def merge_metadata_polygons(polygon_df, meta_df, join_col) -> G.GeoDataFrame:
     # merge df (polygon df) and legend_df (created df from file)
     # ensure join column is string for both DataFrames
@@ -553,6 +573,7 @@ def ingest_map(
                 continue
             df["geometry"] = df["geometry"].apply(strip_z)
             df = df.dropna(axis=1, how="all")
+            df.columns = copy_safe_columns(df.columns)
 
             for i, chunk in enumerate(chunker(df, chunksize)):
                 chunk.to_postgis(
