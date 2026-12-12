@@ -43,7 +43,7 @@ def geojson(path: Path, geometry: dict, properties: dict) -> Path:
     return path
 
 
-def load_map(tmp_path, with_line: bool) -> "mapnik.Map":
+def load_map(tmp_path, with_line: bool, line_type: str = "dike") -> "mapnik.Map":
     units = geojson(
         tmp_path / "units.geojson",
         {"type": "Polygon", "coordinates": UNIT_COORDS},
@@ -52,7 +52,7 @@ def load_map(tmp_path, with_line: bool) -> "mapnik.Map":
     lines = geojson(
         tmp_path / "lines.geojson",
         {"type": "LineString", "coordinates": LINE_COORDS if with_line else []},
-        {"line_id": 1, "type": "dike", "direction": ""},
+        {"line_id": 1, "type": line_type, "direction": ""},
     )
     _map = mapnik.Map(512, 512)
     mapnik.load_map_from_string(_map, make_mapnik_xml(SCALE))
@@ -128,3 +128,85 @@ def test_a_typed_line_is_drawn(tmp_path):
     )
     # A line across the unit touches at least its own length in pixels.
     assert changed > 200
+
+
+def rendered(tmp_path, line_type=None) -> bytes:
+    _map = load_map(tmp_path, line_type is not None, line_type or "dike")
+    return png_pixels(render_tile(_map, TILE))[2]
+
+
+def darkening(before: bytes, after: bytes) -> int:
+    """How much a line changes the tile, summed over every pixel and channel."""
+    return sum(abs(a - b) for a, b in zip(before, after))
+
+
+def test_units_are_not_outlined(tmp_path):
+    rgba = rendered(tmp_path)
+    # Every drawn pixel is the unit's blue, edges included: no outline color.
+    edge_colors = {rgba[i : i + 3] for i in range(0, len(rgba), 4) if rgba[i + 3] > 0}
+    assert edge_colors == {bytes((0, 0, 255))}
+
+
+def test_neighboring_units_leave_no_gap(tmp_path):
+    # Two units meeting at longitude 60, a third of the way across the tile, so
+    # their shared edge falls mid-pixel, where anti-aliasing leaves a gap.
+    rings = [
+        [[20, 10], [60, 10], [60, 75], [20, 75], [20, 10]],
+        [[60, 10], [160, 10], [160, 75], [60, 75], [60, 10]],
+    ]
+    units = tmp_path / "neighbors.geojson"
+    units.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {"type": "Polygon", "coordinates": [ring]},
+                        "properties": {"map_id": i, "color": color},
+                    }
+                    for i, (ring, color) in enumerate(
+                        zip(rings, ["#0000ff", "#ff0000"])
+                    )
+                ],
+            }
+        )
+    )
+    _map = load_map(tmp_path, with_line=False)
+    for layer in _map.layers:
+        if layer.name == f"units_{SCALE}":
+            layer.datasource = mapnik.Datasource(type="geojson", file=str(units))
+    width, _, rgba = png_pixels(render_tile(_map, TILE))
+    assert min(pixel(rgba, width, x, 256)[3] for x in range(160, 182)) >= 250
+
+
+@pytest.mark.parametrize(
+    "line_type", ["map boundary", "line of section", "map frame", "cross-section"]
+)
+def test_marks_on_the_map_are_not_drawn(tmp_path, line_type):
+    assert rendered(tmp_path, line_type) == rendered(tmp_path)
+
+
+def test_contacts_are_fainter_than_faults(tmp_path):
+    plain = rendered(tmp_path)
+    contact = darkening(plain, rendered(tmp_path, "contact"))
+    fault = darkening(plain, rendered(tmp_path, "fault"))
+    assert 0 < 2 * contact < fault
+
+
+@pytest.mark.parametrize(
+    "line_type, drawn_as",
+    [
+        ("thrust fault", "fault"),
+        ("strike-slip fault, right lateral offset", "fault"),
+        ("shear zone", "fault"),
+        ("plunging anticline", "fold"),
+        ("monocline", "fold"),
+        ("sill", "dike"),
+        ("glacial terminus", "moraine"),
+        ("internal contact", "contact"),
+        ("a type with no rule", "contact"),
+    ],
+)
+def test_line_types_share_their_familys_style(tmp_path, line_type, drawn_as):
+    assert rendered(tmp_path, line_type) == rendered(tmp_path, drawn_as)
