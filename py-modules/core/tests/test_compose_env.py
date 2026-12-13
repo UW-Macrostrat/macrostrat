@@ -91,21 +91,28 @@ def test_exports_everything_the_stack_reads_into_the_given_env(resolvers):
     assert set(DATABASE_VARIABLES) <= set(env)
     assert env["POSTGRES_PASSWORD"] == "local-pw"
     assert env["MACROSTRAT_DB_PORT"] == "5433"
-    assert env["ELEVATION_DATABASE_URL"] == ELEVATION
     assert env["SECRET_KEY"] == "signing-key"
     assert env["STORAGE_ACCESS_KEY"] == "ak"
     assert env["STORAGE_SECRET_KEY"] == "s3-secret"
     assert env["S3_HOST"] == "localhost:9000"
     assert env["S3_ACCESS_KEY"] == "ak"
     assert env["S3_SECRET_KEY"] == "s3-secret"
-    assert len(exported) == 5
+    assert len(exported) == 4
+
+
+def test_the_elevation_database_is_never_resolved(resolvers):
+    """No local service reads it, and resolving it costs a 1Password prompt."""
+    env = {}
+    exported = export_compose_environment(vaulted_settings(), env)
+    assert ELEVATION not in env.values()
+    assert "ELEVATION_DATABASE_URL" not in env
+    assert "ELEVATION_DATABASE_URL" not in exported
 
 
 def test_exported_urls_carry_no_cli_attribution(resolvers):
     env = {}
     export_compose_environment(vaulted_settings(), env)
     assert "application_name" not in env["MACROSTRAT_DATABASE_URL"]
-    assert "application_name" not in env["ELEVATION_DATABASE_URL"]
 
 
 def test_variables_already_present_are_left_alone(resolvers):
@@ -120,7 +127,7 @@ def test_variables_already_present_are_left_alone(resolvers):
         S3_SECRET_KEY="already",
     )
     exported = export_compose_environment(vaulted_settings(), env)
-    assert exported == ["ELEVATION_DATABASE_URL"]
+    assert exported == []
     assert env["SECRET_KEY"] == "already"
     assert env["POSTGRES_PASSWORD"] == "already"
 
@@ -128,14 +135,14 @@ def test_variables_already_present_are_left_alone(resolvers):
 def test_one_unresolvable_reference_does_not_stop_the_others(resolvers, caplog):
     env = {}
     exported = export_compose_environment(
-        vaulted_settings(databases={"elevation": "broken://elevation"}), env
+        vaulted_settings(token_signing_key="broken://key"), env
     )
-    assert "ELEVATION_DATABASE_URL" not in env
-    assert env["SECRET_KEY"] == "signing-key"
-    assert "ELEVATION_DATABASE_URL" not in exported
-    assert "Not exporting ELEVATION_DATABASE_URL" in caplog.text
+    assert "SECRET_KEY" not in env
+    assert env["STORAGE_SECRET_KEY"] == "s3-secret"
+    assert "SECRET_KEY" not in exported
+    assert "Not exporting SECRET_KEY" in caplog.text
     # The failure names the reference, never a value.
-    assert "signing-key" not in caplog.text
+    assert "s3-secret" not in caplog.text
 
 
 def test_absent_sources_are_simply_skipped(resolvers):
@@ -143,7 +150,6 @@ def test_absent_sources_are_simply_skipped(resolvers):
     settings = _Settings(database={"host": "h", "password": "p"})
     exported = export_compose_environment(settings, env)
     assert exported == ["the database login"]
-    assert "ELEVATION_DATABASE_URL" not in env
     assert "SECRET_KEY" not in env
 
 
@@ -167,7 +173,7 @@ def test_s3_fallback_works_on_the_real_environ(resolvers, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("STORAGE_ACCESS_KEY", "a")
     monkeypatch.setenv("STORAGE_SECRET_KEY", "b")
-    for name in DATABASE_VARIABLES + ("SECRET_KEY", "ELEVATION_DATABASE_URL"):
+    for name in DATABASE_VARIABLES + ("SECRET_KEY",):
         monkeypatch.setenv(name, "already")
     exported = export_compose_environment(vaulted_settings())
     assert os.environ["S3_HOST"] == "localhost:9000"
