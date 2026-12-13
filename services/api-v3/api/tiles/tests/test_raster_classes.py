@@ -7,6 +7,7 @@ the generic `?algorithm=` form.
 """
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 from api.tiles.rasters import (
     NAMED_LAYER_PREFIX,
@@ -84,7 +85,7 @@ class TestRoutes:
         prefix = NAMED_LAYER_PREFIX
         app.include_router(_named_layer_router(index, prefix), prefix=prefix)
         paths = app.openapi()["paths"]
-        path = f"{prefix}/tiles/{{tileMatrixSetId}}/{{z}}/{{x}}/{{y}}@{{scale}}x.{{format}}"
+        path = f"{prefix}/tiles/{{tileMatrixSetId}}/{{z}}/{{x}}/{{y}}.{{format}}"
         return {p["name"] for p in paths[path]["get"]["parameters"]}
 
     def test_classes_is_documented(self, tile_params):
@@ -175,7 +176,7 @@ class TestWMTS:
         assert index.asked == ["emit-minerals", "emit-minerals"]
 
     def test_capabilities_route_is_registered(self, app):
-        paths = {getattr(r, "path", "") for r in app.routes}
+        paths = {getattr(r, "path", "") for r in iter_route_contexts(app.routes)}
         assert "/rasters/layer/{layer}/WMTSCapabilities.xml" in paths
 
 

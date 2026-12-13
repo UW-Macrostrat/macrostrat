@@ -384,7 +384,10 @@ def register_raster_routes(app: FastAPI, database_url: Optional[str] = None) -> 
     """Mount raster layers under `/rasters`. Returns whether they were mounted."""
     try:
         from macrostrat.raster_index import RasterIndex
-        from macrostrat.raster_layers import install_exception_handlers
+        from macrostrat.raster_layers import (
+            install_exception_handlers,
+            install_tile_scale_suffix,
+        )
     except ImportError as err:
         log.warning("Raster layers are not available: %s", err)
         return False
@@ -401,10 +404,12 @@ def register_raster_routes(app: FastAPI, database_url: Optional[str] = None) -> 
     configs = raster_layer_configs()
 
     # Mounted per layer rather than through `register_raster_layers`, so the
-    # `?classes=` shorthand can be wired in. The exception handlers are the other
-    # half of what that function does, and they are needed either way: without
-    # them a tile past the edge of coverage is a 5xx.
+    # `?classes=` shorthand can be wired in. The rest of what that function does
+    # is needed either way: without the exception handlers a tile past the edge
+    # of coverage is a 5xx, and without the suffix middleware every `@2x` URL is
+    # a 422 under titiler 2. The middleware is app-wide, so `/cog` keeps `@2x` too.
     install_exception_handlers(app)
+    install_tile_scale_suffix(app)
 
     # Overrides first: Starlette takes the first matching route, so these win
     # over the generic `{layer}` router below for their own slugs.

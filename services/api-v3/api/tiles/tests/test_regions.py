@@ -2,6 +2,7 @@
 
 from os import environ
 
+from fastapi.routing import iter_route_contexts
 from pytest import fixture
 
 from api.tiles.regions import regions_sql
@@ -18,7 +19,7 @@ def app():
 
 def test_route_is_not_shadowed_by_the_layer_catalog(app):
     scope = {"type": "http", "method": "GET", "path": "/regions/tiles/3/1/2"}
-    for route in app.routes:
+    for route in iter_route_contexts(app.routes):
         match, _ = route.matches(scope)
         if match.value == 2:  # Match.FULL
             assert route.path == "/regions/tiles/{z}/{x}/{y}"

@@ -8,6 +8,7 @@ is covered by the integration tests once the dump carries the compilation schema
 
 from os import environ
 
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from pytest import fixture
 
@@ -39,7 +40,7 @@ def client(app):
 
 
 def routes(app):
-    return {r.path for r in app.routes if hasattr(r, "path")}
+    return {r.path for r in iter_route_contexts(app.routes) if hasattr(r, "path")}
 
 
 class TestPolicy:

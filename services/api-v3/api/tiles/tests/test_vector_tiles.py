@@ -8,6 +8,7 @@ anything is exercised by the integration tests.
 
 from os import environ
 
+from fastapi.routing import iter_route_contexts
 from pytest import fixture, mark
 
 from api.tiles.vector_tiles import StoredFunction
@@ -131,7 +132,7 @@ class TestCatchAllScope:
 
         def matches(path: str) -> bool:
             scope = {"type": "http", "method": "GET", "path": path, "headers": []}
-            for route in app.routes:
+            for route in iter_route_contexts(app.routes):
                 if route.matches(scope)[0] == Match.FULL:
                     return getattr(route, "name", None) == "tile"
             return False

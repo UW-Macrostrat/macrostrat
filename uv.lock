@@ -202,17 +202,17 @@ requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.3,<6" },
     { name = "contourpy", specifier = ">=1.3,<2" },
     { name = "digitalcrust-interchange-schemas", git = "https://github.com/digitalcrust/interchange-schemas?tag=v0.2.0" },
-    { name = "fastapi", specifier = ">=0.121.2,<0.137" },
+    { name = "fastapi", specifier = ">=0.140.7,<1" },
     { name = "geojson-pydantic", specifier = ">=2.1.1,<3" },
     { name = "httpx", specifier = ">=0.27.0,<0.29" },
-    { name = "macrostrat-auth-system", specifier = ">=1.2.0,<2" },
+    { name = "macrostrat-auth-system", specifier = ">=1.3.0,<2" },
     { name = "macrostrat-column-utils", editable = "py-modules/column-utils" },
     { name = "macrostrat-database", specifier = ">=4.7.0,<5" },
     { name = "macrostrat-map-topology", editable = "py-modules/map-topology" },
     { name = "macrostrat-map-utils", editable = "py-modules/map-utils" },
     { name = "macrostrat-match-utils", editable = "py-modules/match-utils" },
-    { name = "macrostrat-raster-index", specifier = ">=0.5.0,<1" },
-    { name = "macrostrat-raster-layers", specifier = ">=0.4.2,<1" },
+    { name = "macrostrat-raster-index", specifier = ">=0.7.0,<1" },
+    { name = "macrostrat-raster-layers", specifier = ">=0.5.0,<1" },
     { name = "macrostrat-raster-tasks", editable = "py-modules/raster-tasks" },
     { name = "macrostrat-task-ledger", editable = "py-modules/task-ledger" },
     { name = "macrostrat-task-runner", specifier = ">=0.1.1,<0.2" },
@@ -233,7 +233,7 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.22,<3" },
     { name = "sqlparse", specifier = ">=0.5.1,<0.6" },
     { name = "starlette-cramjam", specifier = ">=0.3,<0.5" },
-    { name = "titiler-core", specifier = ">=1,<2" },
+    { name = "titiler-core", specifier = ">=2.5,<3" },
     { name = "uvicorn", specifier = ">=0.23.2,<0.46.0" },
     { name = "werkzeug", specifier = ">=3.0.1,<4" },
 ]
@@ -770,18 +770,20 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.136.3"
+version = "0.168.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
+    { name = "anyio" },
+    { name = "opentelemetry-api" },
     { name = "pydantic" },
     { name = "starlette" },
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/81/2d/ff8d91d7b564d464629a0fd50a4489c97fcb836ac230bf3a7269232a9b1f/fastapi-0.136.3.tar.gz", hash = "sha256:e487fae93ad408e6f47641ee4dfe389864fd7bec92e547ea8498fc13f43e83ab", size = 396410, upload-time = "2026-05-23T18:53:15.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/bd/f8baf322449c82a5482d7a14255fead0ce1f8466e7c609f905270c8a3f2c/fastapi-0.168.0.tar.gz", hash = "sha256:7f7f382445916c61eea70106ba4929099f661c17caf63f4e1d05e8013ec4e78d", size = 565019, upload-time = "2026-12-11T22:46:17.484Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/82/45359b62a067409bd929ae8a56b8ed13e5a8c8a61194b3c236920999ab83/fastapi-0.136.3-py3-none-any.whl", hash = "sha256:3d2a69bdf04b7e9f3afa292c3bc7a98816bbfafa10bc9b45f3f3700d2f761620", size = 117481, upload-time = "2026-05-23T18:53:16.924Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/0a/9fed16b3e438813648fab616ec85298f2b2293c6dc2fd489a3d31c7186b4/fastapi-0.168.0-py3-none-any.whl", hash = "sha256:9f16e57ab409c564c4e344bc40630150a37777f68166e83cac170ec23617bc98", size = 162023, upload-time = "2026-12-11T22:46:15.92Z" },
 ]
 
 [[package]]
@@ -1193,7 +1195,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-auth-system"
-version = "1.2.0"
+version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bcrypt" },
@@ -1207,9 +1209,9 @@ dependencies = [
     { name = "webargs-starlette" },
     { name = "werkzeug" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/43/6683dad7c131c6345796097a1c505d728e9575dde3970869cd265de25860/macrostrat_auth_system-1.2.0.tar.gz", hash = "sha256:a2b363d09cb3053fee3e9a892b1414e50a094ed6ac104b44f949ed54120c572f", size = 16230, upload-time = "2026-11-16T07:34:37.485Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/0b/84c8a3e87d8dc71b4fbac436832a1572cdb53d60ca3a1da54904dedd76e6/macrostrat_auth_system-1.3.0.tar.gz", hash = "sha256:9f4c14ab3dddb4314c849a10cf44689aaccc9b03c12479a085e24c389bdf9cc8", size = 16238, upload-time = "2026-12-12T11:07:52.97Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5b/37/3fc20aa2950549475490c5c47514bda1ccd72002afe4d0c3e663780ec411/macrostrat_auth_system-1.2.0-py3-none-any.whl", hash = "sha256:062ae1a9a39d783b109e91ebe2215557eefbf604bf0a4db0dc84a49eb0217b45", size = 22578, upload-time = "2026-11-16T07:34:36.601Z" },
+    { url = "https://files.pythonhosted.org/packages/43/bb/54ec5b5678dcccf97068594e6238e814588f311918a477ce0fd02a276229/macrostrat_auth_system-1.3.0-py3-none-any.whl", hash = "sha256:226e667c6c200863c218edc63d2af81460cd7d43dede77433d5cb0fb96580efd", size = 22578, upload-time = "2026-12-12T11:07:52.252Z" },
 ]
 
 [[package]]
@@ -1667,7 +1669,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.6.2"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -1680,9 +1682,9 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/e3/5d16ddf5fcd7e41cfa23c075d0bcf705820a588d1dc6429c5176a7b65f05/macrostrat_raster_index-0.6.2.tar.gz", hash = "sha256:0b03f49d2178026480b6e5bfc535d283ca3eb9227537d45bc4b3d46ab1b9d536", size = 46921, upload-time = "2026-11-26T06:56:52.033Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ba/f2/78a5cd5f75591ef1532b08e42f8adb14883881601f6622bd504c22ba7750/macrostrat_raster_index-0.7.0.tar.gz", hash = "sha256:cbbec261aef596729b51054ba290e9297f2e798f59b3ea46817439b0b153f07d", size = 46935, upload-time = "2026-12-12T11:07:55.011Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/46/a3/515ceb5e4c1e7388b4375f3e239b91c4e0b6fc960d4e4303db43177fc429/macrostrat_raster_index-0.6.2-py3-none-any.whl", hash = "sha256:c33f2b3ec4a0fddce547b0a72fa49f22b79cca321dda4afdd014b20a06b98451", size = 54649, upload-time = "2026-11-26T06:56:50.93Z" },
+    { url = "https://files.pythonhosted.org/packages/33/f7/7c3eb449a438bd642714b7c15bd58b0825077a7b7879e4e906bfa1681360/macrostrat_raster_index-0.7.0-py3-none-any.whl", hash = "sha256:ce47c6b84ec663092502fdbce3ba5da0c5bd5ec22274b7ba5536b1c1e4170119", size = 54655, upload-time = "2026-12-12T11:07:54.087Z" },
 ]
 
 [package.optional-dependencies]
@@ -1695,7 +1697,7 @@ s3 = [
 
 [[package]]
 name = "macrostrat-raster-layers"
-version = "0.4.5"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -1707,9 +1709,9 @@ dependencies = [
     { name = "titiler-core" },
     { name = "titiler-mosaic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/5b/c8b10209a8c60a2f99ebbf7cd98b798178fbf5214409b16008d1ca664bdd/macrostrat_raster_layers-0.4.5.tar.gz", hash = "sha256:fcd7cd165326d5d9809079037428113549344db4c22bd83d0ef4696e1a82f4a3", size = 19467, upload-time = "2026-11-26T06:56:54.908Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3c/68/58738cd22a18181d8daa81ed44883541674cb425c32906d7ed6bc6cdd031/macrostrat_raster_layers-0.5.0.tar.gz", hash = "sha256:acfe608575ee7485214a36018298215a013319ad3e57720d8b8c3868bdb8fdeb", size = 20045, upload-time = "2026-12-12T11:07:57.298Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/eb/89/496aff2de697e94d0640a96bbb8bde10ab5986fd6ad7e6f477fa68311e91/macrostrat_raster_layers-0.4.5-py3-none-any.whl", hash = "sha256:9d03e9388c4c4c65f0e02899fb8eed824195b3a3d031735e13a51d510d72c231", size = 22618, upload-time = "2026-11-26T06:56:53.856Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/dc/86bf03494089e1b25091d05bd6d137c03182a4de963faa07053a85f1d093/macrostrat_raster_layers-0.5.0-py3-none-any.whl", hash = "sha256:061ae2329d88f4573ac449914335b4cce1827df27ca7500a92b5af0d2415037d", size = 23244, upload-time = "2026-12-12T11:07:56.36Z" },
 ]
 
 [[package]]
@@ -1723,7 +1725,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "macrostrat-raster-index", extras = ["s3", "footprints"], marker = "extra == 'index'", specifier = ">=0.5.0,<1" },
+    { name = "macrostrat-raster-index", extras = ["s3", "footprints"], marker = "extra == 'index'", specifier = ">=0.7.0,<1" },
     { name = "macrostrat-task-runner", specifier = ">=0.1.1,<0.2" },
     { name = "pydantic", specifier = ">=2" },
     { name = "rich", marker = "extra == 'index'", specifier = ">=13" },
@@ -1851,8 +1853,8 @@ requires-dist = [
     { name = "macrostrat-core", editable = "py-modules/core" },
     { name = "macrostrat-map-utils", editable = "py-modules/map-utils" },
     { name = "macrostrat-match-utils", editable = "py-modules/match-utils" },
-    { name = "macrostrat-raster-index", extras = ["s3", "footprints"], specifier = ">=0.5.0,<1" },
-    { name = "macrostrat-raster-layers", specifier = ">=0.3.2,<1" },
+    { name = "macrostrat-raster-index", extras = ["s3", "footprints"], specifier = ">=0.7.0,<1" },
+    { name = "macrostrat-raster-layers", specifier = ">=0.5.0,<1" },
     { name = "macrostrat-raster-tasks", editable = "py-modules/raster-tasks" },
     { name = "macrostrat-schema", editable = "py-modules/schema" },
     { name = "macrostrat-task-ledger", editable = "py-modules/task-ledger" },
@@ -1920,7 +1922,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "buildpg", specifier = ">=0.4,<0.5" },
-    { name = "fastapi", specifier = ">=0.111.0,<0.140" },
+    { name = "fastapi", specifier = ">=0.111.0,<1" },
     { name = "macrostrat-utils", specifier = ">=1.3.1,<2.0.0" },
     { name = "morecantile", specifier = ">=5.0.0,<8.0.0" },
     { name = "pydantic", specifier = ">=2.11.4,<3.0.0" },
@@ -2275,6 +2277,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz", hash = "sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050", size = 186464, upload-time = "2024-06-28T14:03:44.161Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", hash = "sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2", size = 250910, upload-time = "2024-06-28T14:03:41.161Z" },
+]
+
+[[package]]
+name = "opentelemetry-api"
+version = "1.46.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7d/b0/99de1d44362c8cafb4ea383f28274fd5af2c06ca538983c912e1f9a6ec67/opentelemetry_api-1.46.1.tar.gz", hash = "sha256:070965952c8c5c5fe4784b19c1a413aaa9d4f9e0651bc3cbac4aa8a74888acd9", size = 85301, upload-time = "2026-12-04T21:26:03.53Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f1/f0/20152aa78eaed1f3546b5ab5694084370244c562f930f74c4ad8a31170dd/opentelemetry_api-1.46.1-py3-none-any.whl", hash = "sha256:d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5", size = 65371, upload-time = "2026-12-04T21:25:41.64Z" },
 ]
 
 [[package]]
@@ -3416,13 +3430,13 @@ wheels = [
 
 [[package]]
 name = "rio-tiler"
-version = "8.0.9"
+version = "9.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
     { name = "cachetools" },
     { name = "color-operations" },
-    { name = "httpx" },
+    { name = "httpx2" },
     { name = "morecantile" },
     { name = "numexpr" },
     { name = "numpy" },
@@ -3431,9 +3445,9 @@ dependencies = [
     { name = "rasterio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/24/fe/6aea1b3a32efa16db59201db857b77b37715b791d5eb3132501998c22530/rio_tiler-8.0.9.tar.gz", hash = "sha256:47c1ec986312e9a3c9082d3b1aa92e1cd7b659ec2cd4768e40a4ba9715225dfa", size = 181493, upload-time = "2026-06-04T11:42:48.864Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/c5/3b12d23d2bca6ceef55516c9482d6d2d18ccac1096feebe2935409669eda/rio_tiler-9.6.1.tar.gz", hash = "sha256:032e69d74e08c758799ea5bc2b3cbbef32139bda771ea39d0d9977b14d2af35d", size = 220905, upload-time = "2026-12-09T12:54:50.386Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/f4/c3cb0ce3691eb7d485c1f3cf2e343d3ce4cc4fdc3cd300d3945e234bb906/rio_tiler-8.0.9-py3-none-any.whl", hash = "sha256:6303f1aa92d4ed4b4230dc71e7b4d61f17c056546ff95a56d9c0a50b069215d2", size = 277417, upload-time = "2026-06-04T11:42:47.145Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/6e/e2eb1b08884bf5160d29e4e302f36c488a1e339ddb03967d09ee0efceb3c/rio_tiler-9.6.1-py3-none-any.whl", hash = "sha256:534bfe3b16f1416badcb40aae0f93fc67c82dcad6a16d08c09ce81c0d25f3365", size = 323679, upload-time = "2026-12-09T12:54:48.534Z" },
 ]
 
 [[package]]
@@ -3708,7 +3722,7 @@ wheels = [
 
 [[package]]
 name = "titiler-core"
-version = "1.2.1"
+version = "2.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fastapi" },
@@ -3720,23 +3734,23 @@ dependencies = [
     { name = "rasterio" },
     { name = "rio-tiler" },
     { name = "simplejson" },
-    { name = "typing-extensions" },
+    { name = "starlette" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b2/2c/56895d6e2ac6da76bc183b6e287c805ce2176428265b5b4619a8c501dd7d/titiler_core-1.2.1.tar.gz", hash = "sha256:d07ae3205b27c27eff0f7e3abc27cf76f7eb2bc8bae8afd491919b0db2cf7ae9", size = 69865, upload-time = "2026-03-09T17:46:58.317Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/99/d9/b7b4b35c1bc83e8f86a019481bd28ba3969013ab38c842aabda6f421173a/titiler_core-2.5.0.tar.gz", hash = "sha256:b90a038e5ea3a14b2966dc465bb7ef11dd49d24b35627b826ff8e1337a30647b", size = 71704, upload-time = "2026-12-02T09:35:32.062Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/93/bb/040e2b43764a2cb37a2c05dd6d5fe18bf0133730da031a6131f9daf38f50/titiler_core-1.2.1-py3-none-any.whl", hash = "sha256:6d5adf9ae8d5a883ba5e48b20dc7681b1b46e336571d458e8b56cb2c1a2e3d69", size = 88371, upload-time = "2026-03-09T17:46:59.663Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/13/8002ea2c80e5694b87f9441adfa31a8ad2a13990f7a0dd69533e569a99c2/titiler_core-2.5.0-py3-none-any.whl", hash = "sha256:dd5ad9e49cf09325470da9dfe7ed05dbf9dc77e68d0eba065c9020b5950df13e", size = 90216, upload-time = "2026-12-02T09:35:26.393Z" },
 ]
 
 [[package]]
 name = "titiler-mosaic"
-version = "1.2.1"
+version = "2.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "titiler-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/82/0c/a095be4e8e52051842ad5346f0bc374aad720d1806a18a4190b04b028dac/titiler_mosaic-1.2.1.tar.gz", hash = "sha256:b1e2df6041e27006ba1ee650adb20bf340aff285b644c61e3602abdee0be6ff4", size = 14764, upload-time = "2026-03-09T17:47:04.72Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0e/24/247f6a1c1b5d70eb4115ac680d76282f66d02f07da0325b9255b25b646a9/titiler_mosaic-2.5.0.tar.gz", hash = "sha256:f190e913f04ec97e19ad2964d484c0c6f0b7e6616e879177864493d3370917c7", size = 15533, upload-time = "2026-12-02T09:35:33.822Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4d/0f/2c19edcd1e8b694eaa50168a53fbacf0d373fa0d66731756c3cdb1d70c5a/titiler_mosaic-1.2.1-py3-none-any.whl", hash = "sha256:e0249cfefed22bcc82fccf2e3b3669c0b01276aecad740e2f18eb93dc7bdcbca", size = 17498, upload-time = "2026-03-09T17:47:03.709Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/7a/3540b442a77ae51e8b8cc239734572fa3685151335492bc398faa5cde597/titiler_mosaic-2.5.0-py3-none-any.whl", hash = "sha256:4c0da711a38c145316154f3d593596b3cbaa4746a312758889e5ad558e11fe64", size = 18212, upload-time = "2026-12-02T09:35:28.879Z" },
 ]
 
 [[package]]

@@ -10,6 +10,7 @@ falls through — the sampling arithmetic itself is tested in
 import math
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 pytest.importorskip("macrostrat.raster_layers.sampling")
 
@@ -48,7 +49,8 @@ def elevation_app(app, test_database_url):
 
     assert declared == ELEVATION_LAYERS
     mounted = any(
-        getattr(r, "path", "").startswith(TOPOGRAPHY_PREFIX + "/") for r in app.routes
+        getattr(r, "path", "").startswith(TOPOGRAPHY_PREFIX + "/")
+        for r in iter_route_contexts(app.routes)
     )
     if not mounted:
         assert register_elevation_routes(app, database_url=test_database_url)
@@ -95,7 +97,9 @@ def elevation_data(db, tmp_path_factory):
 
 class TestMounting:
     def test_routes_are_registered(self, elevation_app):
-        paths = {getattr(r, "path", "") for r in elevation_app.routes}
+        paths = {
+            getattr(r, "path", "") for r in iter_route_contexts(elevation_app.routes)
+        }
         assert "/surfaces/global-topography/point/{lng},{lat}" in paths
         assert "/surfaces/global-topography/profile" in paths
 
@@ -134,6 +138,25 @@ class TestLayerTiles:
 
         t = morecantile.tms.get("WebMercatorQuad").tile(*LAND, z)
         return f"{self.BASE}/tiles/WebMercatorQuad/{z}/{t.x}/{t.y}"
+
+    def test_the_app_keeps_scale_suffixes(self, client, elevation_app, zooms):
+        """titiler 2 dropped `@2x`; the app's middleware maps it to `tilesize`."""
+        import os
+        import time
+
+        import jwt
+        from rasterio.io import MemoryFile
+
+        claims = {"aud": "tileserver", "scope": "tiles:map", "exp": time.time() + 60}
+        token = jwt.encode(claims, os.environ["SECRET_KEY"], algorithm="HS256")
+        headers = {"Authorization": f"Bearer {token}"}
+        path = self.tile_path(zooms[1])
+        scaled = client.get(path + "@2x.png", headers=headers)
+        sized = client.get(path + ".png?tilesize=512", headers=headers)
+        assert scaled.status_code == 200
+        assert scaled.content == sized.content
+        with MemoryFile(scaled.content) as memfile, memfile.open() as image:
+            assert (image.width, image.height) == (512, 512)
 
     def test_a_tile_counts_the_files_it_read(self, layer_client, zooms):
         """`X-Asset-Count` is how a multi-file layer's tile cost is seen."""
