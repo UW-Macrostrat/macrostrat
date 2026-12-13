@@ -511,3 +511,80 @@ def test_contour_levels_on_a_ramp():
     levels = {f["properties"]["ele"]: f["properties"]["index"] for f in lines}
     assert set(range(100, 1000, 100)) <= set(levels)
     assert levels[500] and not levels[300]
+
+
+def mapterhorn_app(test_database_url, *, fail=False):
+    """The routes over a stand-in for Mapterhorn: tiles to z14, sea as 0."""
+    import numpy
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.tiles.elevation import build_elevation_router
+    from api.tiles.elevation.mapterhorn import (
+        MapterhornElevation,
+        MapterhornUnavailable,
+    )
+    from macrostrat.raster_index import RasterIndex
+
+    class StandIn(MapterhornElevation):
+        def _fetch(self, z, x, y):
+            if fail:
+                raise MapterhornUnavailable("Mapterhorn answered 503")
+            if z > 14:
+                return None
+            columns = (x + (numpy.arange(512) + 0.5) / 512) / 2**z * 360 - 180
+            row = numpy.where(columns <= FINE_OCEAN[2], 0, 1500)
+            return numpy.tile(row, (512, 1)).astype("float32")
+
+    app = FastAPI()
+    app.include_router(
+        build_elevation_router(RasterIndex(test_database_url), mapterhorn=StandIn()),
+        prefix="/elevation",
+    )
+    return TestClient(app)
+
+
+class TestMapterhorn:
+    @pytest.fixture(scope="class")
+    def mapterhorn_client(self, test_database_url, elevation_data):
+        return mapterhorn_app(test_database_url)
+
+    def test_land_from_the_deepest_tile(self, mapterhorn_client):
+        url = "/elevation/point/{},{}?backend=mapterhorn".format(*LAND)
+        data = mapterhorn_client.get(url).json()
+        assert data["backend"] == "mapterhorn"
+        assert data["elevation"] == 1500
+        assert data["source"]["layer"] == "mapterhorn"
+        assert data["source"]["raster"] == "z14"
+
+    def test_sea_falls_back_to_gebco(self, mapterhorn_client):
+        url = "/elevation/point/{},{}?backend=mapterhorn".format(*SEA)
+        data = mapterhorn_client.get(url).json()
+        assert data["elevation"] < 0
+        assert data["source"]["layer"] == GLOBAL_LAYER
+
+    def test_profile_across_the_coast(self, mapterhorn_client):
+        data = mapterhorn_client.get(
+            "/elevation/profile",
+            params=dict(
+                start_lng=SEA[0],
+                start_lat=SEA[1],
+                end_lng=LAND[0],
+                end_lat=LAND[1],
+                samples=20,
+                backend="mapterhorn",
+            ),
+        ).json()
+        first, last = data["samples"][0], data["samples"][-1]
+        assert first["source"]["layer"] == GLOBAL_LAYER and first["elevation"] < 0
+        assert last["source"]["layer"] == "mapterhorn" and last["elevation"] == 1500
+        assert {s["layer"] for s in data["sources"]} == {GLOBAL_LAYER, "mapterhorn"}
+
+    def test_never_chosen_unless_asked(self, mapterhorn_client):
+        url = "/elevation/point/{},{}".format(*LAND)
+        assert mapterhorn_client.get(url).json()["backend"] == "cog"
+
+    def test_an_upstream_failure_is_a_502(self, test_database_url, elevation_data):
+        client = mapterhorn_app(test_database_url, fail=True)
+        url = "/elevation/point/{},{}?backend=mapterhorn".format(*LAND)
+        assert client.get(url).status_code == 502

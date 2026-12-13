@@ -9,6 +9,9 @@ Two routes, `GET /surfaces/global-topography/point/{lng},{lat}` and
   a NaN nor SRTM's ocean-as-zero ever reaches a client as a height.
 - **legacy** — the two SQL queries of the `elevation` Postgres database, exactly
   as `v2/elevation.ts` runs them today (`elevation/legacy.py`).
+- **mapterhorn** — Mapterhorn's public terrain tiles (`elevation/mapterhorn.py`),
+  with GEBCO from the index wherever they hold sea. For comparison only: never
+  chosen unless asked for.
 
 Which one answers is decided per environment, not per deploy: the COG backend
 is used as soon as the index holds an elevation layer, and the legacy backend
@@ -28,10 +31,12 @@ The data is public (OpenTopography's SRTM products), so the routes are not
 behind a delegated-token scope, unlike the `/rasters/*` mosaics.
 """
 
+import math
 from os import environ
 from time import monotonic
 from typing import Literal, Optional
 
+import numpy
 from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 
@@ -39,6 +44,14 @@ from macrostrat.utils import get_logger
 
 from ..sync_engine import sync_engine
 from .legacy import LEGACY_TABLES, LegacyElevation, LegacySample
+from .mapterhorn import (
+    MAPTERHORN_TILES,
+    MapterhornElevation,
+    MapterhornUnavailable,
+)
+from .mapterhorn import MAX_ZOOM as MAPTERHORN_MAX_ZOOM
+from .mapterhorn import resolution_for_zoom as mapterhorn_resolution
+from .mapterhorn import zoom_for_resolution as mapterhorn_zoom
 
 log = get_logger(__name__)
 
@@ -57,6 +70,9 @@ __all__ = [
 # global topography *and* bathymetry, overviews intact to ~30 km). Layer order
 # is the outer priority key; the scale window decides within it.
 ELEVATION_LAYERS = ["cop30", "srtm-gl1", "gebco-2023"]
+# Where the Mapterhorn backend holds sea.
+GEBCO_LAYER = "gebco-2023"
+EARTH_RADIUS = 6_371_008.8
 
 TOPOGRAPHY_PREFIX = "/surfaces/global-topography"
 
@@ -72,7 +88,7 @@ ZOOM_TOLERANCE = 0
 # a layer is a rare, deliberate act, and this is checked on every request.
 READINESS_TTL = 60.0
 
-Backend = Literal["cog", "legacy"]
+Backend = Literal["cog", "legacy", "mapterhorn"]
 
 
 def supports_elevation() -> bool:
@@ -139,19 +155,25 @@ class ElevationProfile(BaseModel):
 
 
 class ElevationBackends:
-    """The two implementations, and the rule for choosing between them.
+    """The implementations, and the rule for choosing between them.
 
     Automatic selection prefers the index as soon as it holds any elevation
     layer, and falls back to the legacy database while it does not. Readiness
     is one small query, remembered for `READINESS_TTL`. An index without
-    elevation layers is not a backend.
+    elevation layers is not a backend. Mapterhorn is only ever asked for, and
+    needs the index for GEBCO under the sea.
     """
 
     def __init__(
-        self, index=None, legacy: Optional[LegacyElevation] = None, layers=None
+        self,
+        index=None,
+        legacy: Optional[LegacyElevation] = None,
+        layers=None,
+        mapterhorn: Optional[MapterhornElevation] = None,
     ):
         self.index = index
         self.legacy = legacy
+        self.mapterhorn = mapterhorn
         self.layers = list(layers or ELEVATION_LAYERS)
         self._ready: Optional[bool] = None
         self._ready_until = 0.0
@@ -163,6 +185,8 @@ class ElevationBackends:
             found.append("cog")
         if self.legacy is not None:
             found.append("legacy")
+        if self.mapterhorn is not None and self.cog_ready():
+            found.append("mapterhorn")
         return found
 
     def cog_ready(self) -> bool:
@@ -218,9 +242,10 @@ def build_elevation_router(
     index=None,
     legacy: Optional[LegacyElevation] = None,
     layers: Optional[list[str]] = None,
+    mapterhorn: Optional[MapterhornElevation] = None,
 ) -> APIRouter:
     """The two elevation routes, over whichever backends are given."""
-    backends = ElevationBackends(index, legacy, layers)
+    backends = ElevationBackends(index, legacy, layers, mapterhorn)
     router = APIRouter()
 
     if index is not None:
@@ -241,12 +266,115 @@ def build_elevation_router(
         # Same header as the tile routes: what the read cost, in files.
         response.headers["X-Asset-Count"] = str(sum(a is not None for a in assets))
 
+    def _mapterhorn_source(zoom: int, latitude: float) -> ElevationSource:
+        return ElevationSource(
+            layer="mapterhorn",
+            raster=f"z{zoom}",
+            resolution=round(mapterhorn_resolution(zoom, latitude), 1),
+        )
+
+    def _mapterhorn_point(
+        lng: float, lat: float, resolution: Optional[float]
+    ) -> ElevationPoint:
+        zoom = MAPTERHORN_MAX_ZOOM
+        if resolution is not None:
+            zoom = mapterhorn_zoom(resolution, lat)
+        try:
+            sample = mapterhorn.point(lng, lat, zoom)
+        except MapterhornUnavailable as err:
+            raise HTTPException(status_code=502, detail=str(err))
+        if sample.value is not None:
+            return ElevationPoint(
+                lng=lng,
+                lat=lat,
+                elevation=sample.value,
+                source=_mapterhorn_source(sample.zoom, lat),
+                backend="mapterhorn",
+            )
+        sea = sample_point(
+            index,
+            [GEBCO_LAYER],
+            lng,
+            lat,
+            resolution=resolution,
+            zoom_tolerance=ZOOM_TOLERANCE,
+        )
+        return ElevationPoint(
+            lng=lng,
+            lat=lat,
+            elevation=sea.value,
+            source=_cog_source(sea.source, lat),
+            backend="mapterhorn",
+        )
+
+    def _mapterhorn_profile(start, end, samples: int) -> ElevationProfile:
+        """Mapterhorn at the sample spacing, GEBCO only if a sample lands in sea.
+
+        Points as `sample_line` places them, so its GEBCO samples line up by index.
+        """
+        lngs = numpy.linspace(start[0], end[0], samples).tolist()
+        lats = numpy.linspace(start[1], end[1], samples).tolist()
+        distances = [_haversine(*start, x, y) for x, y in zip(lngs, lats)]
+        length = distances[-1]
+        spacing = length / (samples - 1)
+        mid_lat = (start[1] + end[1]) / 2
+        zoom = MAPTERHORN_MAX_ZOOM
+        if spacing > 0:
+            zoom = mapterhorn_zoom(spacing, mid_lat)
+        try:
+            land = mapterhorn.points(lngs, lats, zoom)
+        except MapterhornUnavailable as err:
+            raise HTTPException(status_code=502, detail=str(err))
+
+        sea = None
+        if any(s.value is None for s in land):
+            sea = sample_line(
+                index,
+                [GEBCO_LAYER],
+                start,
+                end,
+                samples=samples,
+                zoom_tolerance=ZOOM_TOLERANCE,
+            )
+
+        rows = []
+        sources: dict[str, ElevationSource] = {}
+        for i, (x, y, sample) in enumerate(zip(lngs, lats, land)):
+            value = sample.value
+            source = None
+            if value is not None:
+                source = _mapterhorn_source(sample.zoom, y)
+            elif sea is not None:
+                value = sea.samples[i].value
+                source = _cog_source(sea.samples[i].source, y)
+            if source is not None:
+                sources.setdefault(source.raster, source)
+            rows.append(
+                ProfileSample(
+                    lng=x,
+                    lat=y,
+                    distance=round(distances[i], 1),
+                    elevation=value,
+                    source=source,
+                )
+            )
+        return ElevationProfile(
+            samples=rows,
+            length=round(length, 1),
+            spacing=round(spacing, 1),
+            resolution=round(mapterhorn_resolution(zoom, mid_lat), 1),
+            sources=list(sources.values()),
+            backend="mapterhorn",
+        )
+
     backend_param = Query(
         None,
         description=(
-            "Force a backend: `cog` (the raster index) or `legacy` (the elevation "
-            "Postgres database). By default the index answers once it holds an "
-            "elevation layer, and the legacy database until then."
+            "Force a backend: `cog` (the raster index), `legacy` (the elevation "
+            "Postgres database) or `mapterhorn` (Mapterhorn's terrain tiles, with "
+            "GEBCO from the index under the sea). By default the index answers "
+            "once it holds an elevation layer, and the legacy database until then; "
+            "`mapterhorn` is only used when asked for."
         ),
     )
 
@@ -277,6 +405,8 @@ def build_elevation_router(
         is null where nothing covers the point.
         """
         chosen = backends.choose(backend)
+        if chosen == "mapterhorn":
+            return _mapterhorn_point(lng, lat, resolution)
         if chosen == "legacy":
             sample = legacy.point(lng, lat)
             return ElevationPoint(
@@ -332,6 +462,10 @@ def build_elevation_router(
                 status_code=422, detail="Profiles are not split at the antimeridian"
             )
         chosen = backends.choose(backend)
+        if chosen == "mapterhorn":
+            return _mapterhorn_profile(
+                (start_lng, start_lat), (end_lng, end_lat), samples
+            )
         if chosen == "legacy":
             rows = legacy.profile((start_lng, start_lat), (end_lng, end_lat), samples)
             length = rows[-1].distance if rows else 0.0
@@ -393,6 +527,14 @@ def build_elevation_router(
     return router
 
 
+def _haversine(x0: float, y0: float, x1: float, y1: float) -> float:
+    """Great-circle distance in metres, as `sample_line` measures it."""
+    p0, p1 = math.radians(y0), math.radians(y1)
+    dp, dl = p1 - p0, math.radians(x1 - x0)
+    a = math.sin(dp / 2) ** 2 + math.cos(p0) * math.cos(p1) * math.sin(dl / 2) ** 2
+    return 2 * EARTH_RADIUS * math.asin(math.sqrt(a))
+
+
 def register_elevation_routes(
     app: FastAPI,
     database_url: Optional[str] = None,
@@ -403,6 +545,7 @@ def register_elevation_routes(
     `database_url` is the raster index (`DATABASE_URL`); `legacy_url` the old
     `elevation` database (`ELEVATION_DATABASE_URL`). Either alone is enough to
     mount; with both, the index answers once it holds an elevation layer.
+    `MAPTERHORN_TILES` overrides Mapterhorn's tile URL; empty turns it off.
     """
     index = None
     if supports_elevation():
@@ -429,8 +572,13 @@ def register_elevation_routes(
         log.warning("No elevation backend is configured; routes not mounted")
         return False
 
+    mapterhorn = None
+    mapterhorn_url = environ.get("MAPTERHORN_TILES", MAPTERHORN_TILES)
+    if index is not None and mapterhorn_url:
+        mapterhorn = MapterhornElevation(mapterhorn_url)
+
     app.include_router(
-        build_elevation_router(index, legacy),
+        build_elevation_router(index, legacy, mapterhorn=mapterhorn),
         prefix=TOPOGRAPHY_PREFIX,
         tags=["Surfaces"],
     )
