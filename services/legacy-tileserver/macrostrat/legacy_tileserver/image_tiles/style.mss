@@ -1,3 +1,8 @@
+/* Moves the edges that clipping to !bbox! cuts out of view, so outlines skip them. */
+Map {
+  buffer-size: 8;
+}
+
 .units[color="null"] {
   polygon-fill: #777777;
 }
@@ -15,29 +20,27 @@ average tile response times by a factor of ~10. */
   polygon-fill: [color];
 }
 
-/* A faint outline darkens each unit's own fill, like the web map's unit border. */
-.units {
+/* Fades in from z10 to keep dense maps quiet. */
+.units[zoom>=10] {
   line-color: #000;
-  line-opacity: 0.15;
-  line-width: 0.2;
+  line-opacity: 0.05;
+  line-width: 0.8;
 }
 
-.units[zoom>=6] {
-  line-width: 0.25;
-}
-
-.units[zoom>=8] {
-  line-opacity: 0.25;
-  line-width: 0.35;
+.units[zoom>=11] {
+  line-opacity: 0.0625;
 }
 
 .units[zoom>=12] {
-  line-opacity: 0.35;
-  line-width: 0.5;
+  line-opacity: 0.075;
+}
+
+.units[zoom>=13] {
+  line-opacity: 0.0875;
 }
 
 .units[zoom>=14] {
-  line-width: 0.75;
+  line-opacity: 0.1;
 }
 
 /* Water polygons are invisible */
