@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-14
+
 - Updated Dockerfiles for quicker cached rebuilds
+- Image tiles draw only the line types the web map draws (no contacts or map boundaries), with faint grey unit outlines fading in from z10, kept off tile edges; compilation mode needs the updated `tile_layers.carto_image_lines`
 
 ## [3.2.0] - 2026-11-03
 
