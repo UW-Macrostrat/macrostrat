@@ -1,63 +1,7 @@
-.units {
-  line-color: #777;
+/* Moves the edges that clipping to !bbox! cuts out of view, so outlines skip them. */
+Map {
+  buffer-size: 8;
 }
-
-.units[zoom<=3] {
-  line-width: 0.3;
-}
-
-.units[zoom=4] {
-  line-width: 0.4;
-}
-
-.units[zoom=5] {
-  line-width: 0.8;
-}
-
-.units[zoom=6] {
-  line-width: 0.1;
-}
-
-.units[zoom=7] {
-  line-width: 0.2;
-}
-
-.units[zoom=8] {
-  line-width: 0.8;
-}
-
-.units[zoom=9] {
-  line-width: 1;
-}
-
-.units[zoom=10] {
-  line-width: 0.7;
-}
-
-.units[zoom=11] {
-  line-width: 0.85;
-}
-
-.units[zoom=12] {
-  line-width: 2;
-}
-
-.units[zoom=13] {
-  line-width: 2.5;
-}
-
-.units[zoom=14] {
-  line-width: 3.0;
-}
-
-.units[zoom=15] {
-  line-width: 3.5;
-}
-
-.units[zoom=16] {
-  line-width: 4.0;
-}
-
 
 .units[color="null"] {
   polygon-fill: #777777;
@@ -67,13 +11,6 @@
   polygon-fill: #777777;
 }
 
-/* Water polygons are invisible */
-.units[color=""] {
-  polygon-comp-op: src-out;
-  polygon-opacity: 0;
-  line-width: 0;
-}
-
 /* This is new in version 2.0 of the tileserver (2023).
 Instead of using an expensive XML style generation function
 and filtering strategy as in v1, we now use a data-driven style
@@ -81,6 +18,36 @@ for coloring from the database. This decreases startup time and
 average tile response times by a factor of ~10. */
 .units {
   polygon-fill: [color];
+}
+
+/* Fades in from z10 to keep dense maps quiet. */
+.units[zoom>=10] {
+  line-color: #000;
+  line-opacity: 0.05;
+  line-width: 0.8;
+}
+
+.units[zoom>=11] {
+  line-opacity: 0.0625;
+}
+
+.units[zoom>=12] {
+  line-opacity: 0.075;
+}
+
+.units[zoom>=13] {
+  line-opacity: 0.0875;
+}
+
+.units[zoom>=14] {
+  line-opacity: 0.1;
+}
+
+/* Water polygons are invisible */
+.units[color=""] {
+  polygon-comp-op: src-out;
+  polygon-opacity: 0;
+  line-width: 0;
 }
 
 

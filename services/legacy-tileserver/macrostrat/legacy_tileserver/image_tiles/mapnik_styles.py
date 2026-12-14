@@ -190,7 +190,36 @@ def legacy_polygon_query(scale: str) -> str:
     )
 
 
+# Kept in step with `tile_layers.carto_image_lines`, which filters the same types.
+DRAWN_LINE_TYPES = (
+    "fault",
+    "normal fault",
+    "thrust fault",
+    "strike-slip fault",
+    "reverse fault",
+    "growth fault",
+    "fault zone",
+    "zone",
+    "fold",
+    "anticline",
+    "syncline",
+    "monocline",
+    "dike",
+    "sill",
+    "vein",
+    "flow",
+    "moraine",
+    "esker",
+    "lineament",
+    "marker bed",
+    "bed",
+    "crater",
+    "impact structure",
+)
+
+
 def legacy_line_query(scale: str) -> str:
+    drawn = ", ".join(f"'{t}'" for t in DRAWN_LINE_TYPES)
     return dedent(
         f"""
         SELECT
@@ -207,6 +236,7 @@ def legacy_line_query(scale: str) -> str:
           AND ml.scale = x.scale
         WHERE x.scale = '{scale}'
           AND x.geom && !bbox!
+          AND ml.type_legacy IN ({drawn})
         """
     )
 

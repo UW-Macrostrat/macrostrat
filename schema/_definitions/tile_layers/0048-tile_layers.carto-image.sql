@@ -121,7 +121,13 @@ line_clipped AS MATERIALIZED (
     ON l.source_id = b.content_id
    AND l.scale = CAST(b.content_scale AS maps.map_scale)
    AND ST_Intersects(l.geom, b.geometry)
-  WHERE b.footprint IS NULL OR ST_Contains(b.footprint, ST_PointOnSurface(l.geom))
+  -- Only types the image style draws; contacts and map boundaries are most lines.
+  WHERE l.type IN (
+      'fault', 'normal fault', 'thrust fault', 'strike-slip fault', 'reverse fault',
+      'growth fault', 'fault zone', 'zone', 'fold', 'anticline', 'syncline',
+      'monocline', 'dike', 'sill', 'vein', 'flow', 'moraine', 'esker', 'lineament',
+      'marker bed', 'bed', 'crater', 'impact structure')
+    AND (b.footprint IS NULL OR ST_Contains(b.footprint, ST_PointOnSurface(l.geom)))
 )
 SELECT
   line_id,
