@@ -43,6 +43,11 @@ NAMED_LAYER_PREFIX = RASTER_PREFIX + "/layer/{layer}"
 # a delegated token scoped `rasters:<layer>` reads that layer alone.
 NAMED_LAYER_SCOPE = "tiles:map"
 
+# Layers whose tiles are 404s where every raster is past its native zoom, so the
+# map magnifies the parent it holds. Continuous data only: magnifying blends
+# a categorical layer's classes. Coastal tiles still read the overscaled sea.
+MAGNIFIED_BY_CLIENT = {"global-topography"}
+
 # One indexed raster by id, in a layer or not: how a raster waiting in the inbox
 # is looked at before it is placed. `raster` is likewise not a configured slug.
 SINGLE_RASTER_PREFIX = RASTER_PREFIX + "/raster/{raster_id}"
@@ -72,11 +77,14 @@ def _asset_count_router() -> APIRouter:
     return APIRouter(route_class=_AssetCountRoute)
 
 
-def _limit_to_advertised_zooms(factory, index) -> None:
+def _limit_to_advertised_zooms(factory, index, magnified_by_client=False):
     """Render tiles only within the zoom range TileJSON and WMTS advertise.
 
     Below it a multi-file layer opens ~4× the files per level (COP30: 120 at
     z5, which fails); a 404 says so instead of an expensive or empty tile.
+
+    Returns a backend that magnifies server-side, for contours: a vector
+    tile that 404s is drawn empty rather than magnified.
     """
     from functools import partial
 
@@ -94,8 +102,24 @@ def _limit_to_advertised_zooms(factory, index) -> None:
                 )
             return super().tile(x, y, z, *args, **kwargs)
 
+    class NativeTileMosaic(ZoomLimitedMosaic):
+        def assets_for_tile(self, x, y, z, **kwargs):
+            hrefs = super().assets_for_tile(x, y, z, **kwargs)
+            assets = self.resolved_assets
+            if assets and all(asset.overscaled for asset in assets):
+                raise HTTPException(
+                    status_code=404,
+                    detail="Every raster here is past its own resolution",
+                )
+            return hrefs
+
+    backend = ZoomLimitedMosaic
+    if magnified_by_client:
+        backend = NativeTileMosaic
+    options = dict(index=index, **factory.backend_options)
     # titiler looks `backend` up per request, so replacing it here takes effect.
-    factory.backend = partial(ZoomLimitedMosaic, index=index, **factory.backend_options)
+    factory.backend = partial(backend, **options)
+    return partial(ZoomLimitedMosaic, **options)
 
 
 def raster_layer_configs():
@@ -264,10 +288,12 @@ def _layer_router(config, index, prefix: str):
         extensions=[wmtsExtension(get_renders=_class_renders(index))],
         **overrides,
     )
-    _limit_to_advertised_zooms(factory, index)
+    magnifying = _limit_to_advertised_zooms(
+        factory, index, config.slug in MAGNIFIED_BY_CLIENT
+    )
     add_tile_info_route(factory, index)
     add_summary_route(factory, index)
-    add_contour_route(factory)
+    add_contour_route(factory, source=magnifying)
     return factory.router
 
 

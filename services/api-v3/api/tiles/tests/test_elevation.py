@@ -31,6 +31,8 @@ COARSE_BOUNDS = (-105.5, 39.5, -104.5, 40.5)
 LAND = (-104.92, 40.05)
 SEA = (-104.99, 40.05)
 NOWHERE = (10.0, 10.0)
+# Under the coarse layer alone.
+OPEN_SEA = (-105.3, 40.05)
 
 
 @pytest.fixture(scope="module")
@@ -223,6 +225,49 @@ class TestLayerTiles:
         assert coarse["selection"]["asset_count"] == 0
         assert coarse["selection"]["below_floor"] == 1
         assert not coarse["selection"]["rendered"]
+
+
+class TestNativeTiles:
+    """The composite's tiles are 404s where every raster is past its own zoom."""
+
+    BASE = "/rasters/layer/global-topography"
+
+    @pytest.fixture(scope="class")
+    def composite_client(self, elevation_data):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from api.tiles.rasters import _layer_router, raster_layer_configs
+
+        config = next(
+            c for c in raster_layer_configs() if c.slug == "global-topography"
+        )
+        app = FastAPI()
+        app.include_router(
+            _layer_router(config, elevation_data, self.BASE), prefix=self.BASE
+        )
+        return TestClient(app)
+
+    def path(self, kind, z, lng, lat):
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(lng, lat, z)
+        if kind == "contours":
+            return f"{self.BASE}/contours/{z}/{t.x}/{t.y}?interval=500"
+        return f"{self.BASE}/tiles/WebMercatorQuad/{z}/{t.x}/{t.y}.npy"
+
+    def test_overscaled_sea_is_a_404(self, composite_client, elevation_data):
+        z = elevation_data.layer_extent([LAND_LAYER]).maxzoom
+        assert z > elevation_data.layer_extent([GLOBAL_LAYER]).maxzoom
+        get = composite_client.get
+        assert get(self.path("tiles", z, *OPEN_SEA)).status_code == 404
+        assert get(self.path("tiles", z, *LAND)).status_code == 200
+        assert get(self.path("contours", z, *OPEN_SEA)).status_code == 200
+
+    def test_native_sea_is_drawn(self, composite_client, elevation_data):
+        z = elevation_data.layer_extent([GLOBAL_LAYER]).maxzoom
+        response = composite_client.get(self.path("tiles", z, *OPEN_SEA))
+        assert response.status_code == 200, response.text
 
 
 class TestPoint:
@@ -684,6 +729,21 @@ class TestMapterhornTiles:
         response = tiles_client.get(path)
         assert response.status_code == 200, response.text
         assert len(response.content) > 0
+
+    def test_open_sea_past_gebco_zoom_is_a_404(self, tiles_client, elevation_data):
+        """GEBCO magnified is no better than the parent the map already holds."""
+        import morecantile
+
+        tms = morecantile.tms.get("WebMercatorQuad")
+        native = elevation_data.layer_extent([GLOBAL_LAYER]).maxzoom
+        # z12 is the first wholly west of the stand-in's coast.
+        assert native < 12
+        for z, status in ((native, 200), (12, 404)):
+            t = tms.tile(*OPEN_SEA, z)
+            path = f"/rasters/mapterhorn/tiles/WebMercatorQuad/{z}/{t.x}/{t.y}.npy"
+            assert tiles_client.get(path).status_code == status, z
+        path = f"/rasters/mapterhorn/contours/{z}/{t.x}/{t.y}?interval=500"
+        assert tiles_client.get(path).status_code == 200
 
     def test_tiles_take_titiler_rendering(self, tiles_client):
         import morecantile

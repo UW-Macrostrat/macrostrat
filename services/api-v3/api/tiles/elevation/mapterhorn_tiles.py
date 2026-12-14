@@ -7,10 +7,10 @@ what lets the topography page switch its whole picture between the two.
 
 A tile past a place's depth is a 404, as it is from Mapterhorn: the map then
 draws the parent it already holds, magnified, and the server never searches
-for it. Only contours search for the deepest tile, since a vector tile that
-404s is drawn empty. The sea, stored as 0, is read as nodata before warping,
-so it never blends into the coast, and is filled from GEBCO's tile of the
-same extent.
+for it. So is a tile wholly at sea past GEBCO's own zoom. Only contours
+magnify server-side, since a vector tile that 404s is drawn empty. The sea,
+stored as 0, is read as nodata before warping, so it never blends into the
+coast, and is filled from GEBCO's tile of the same extent.
 """
 
 import math
@@ -69,8 +69,10 @@ class MapterhornReader(BaseReader):
     source: MapterhornElevation = None
     index: Any = None
     gebco_layer: str = "gebco-2023"
-    # Whether a tile past Mapterhorn's depth is magnified from its ancestor.
-    search_deeper: bool = False
+    # Whether tiles past Mapterhorn's or GEBCO's resolution are magnified
+    # server-side rather than 404s.
+    magnify: bool = False
+    _gebco_maxzoom: Optional[int] = None
 
     minzoom: int = attr.ib(init=False, default=0)
     maxzoom: int = attr.ib(init=False, default=MAX_ZOOM)
@@ -85,7 +87,7 @@ class MapterhornReader(BaseReader):
         source: MapterhornElevation,
         index,
         gebco_layer: str,
-        search_deeper: bool = False,
+        magnify: bool = False,
     ):
         """A reader class titiler can construct from a path alone."""
         return type(
@@ -95,7 +97,7 @@ class MapterhornReader(BaseReader):
                 source=source,
                 index=index,
                 gebco_layer=gebco_layer,
-                search_deeper=search_deeper,
+                magnify=magnify,
             ),
         )
 
@@ -118,7 +120,7 @@ class MapterhornReader(BaseReader):
         wanted = _tiles_over(bounds, zoom)
         with ThreadPoolExecutor(FETCH_THREADS) as pool:
             found = list(pool.map(lambda t: self.source._tile(*t), wanted))
-        if self.search_deeper:
+        if self.magnify:
             sources = sorted({self._deepest_tile(*t) for t in wanted})
         elif all(tile is not None for tile in found):
             sources = wanted
@@ -144,6 +146,16 @@ class MapterhornReader(BaseReader):
                 resampling=resampling,
             )
         return dst
+
+    def _gebco_native_zoom(self) -> int:
+        """The deepest zoom GEBCO's rasters serve unmagnified, read once."""
+        cls = type(self)
+        if cls._gebco_maxzoom is None:
+            extent = None
+            if self.index is not None:
+                extent = self.index.layer_extent([self.gebco_layer])
+            cls._gebco_maxzoom = getattr(extent, "maxzoom", None) or MAX_ZOOM
+        return cls._gebco_maxzoom
 
     def _gebco_tile(self, x, y, z, **options) -> Optional[numpy.ndarray]:
         if self.index is None:
@@ -181,6 +193,8 @@ class MapterhornReader(BaseReader):
 
         data = self._warp(bounds, size, size, zoom, Resampling[reproject_method])
         sea = numpy.isnan(data)
+        if sea.all() and not self.magnify and tile_z > self._gebco_native_zoom():
+            raise HTTPException(404, "GEBCO is no finer here than at a lower zoom")
         if sea.any():
             gebco = self._gebco_tile(
                 tile_x,
@@ -267,6 +281,6 @@ def mapterhorn_tile_router(
     )
     add_contour_route(
         factory,
-        reader=MapterhornReader.bind(source, index, gebco_layer, search_deeper=True),
+        source=MapterhornReader.bind(source, index, gebco_layer, magnify=True),
     )
     return factory.router

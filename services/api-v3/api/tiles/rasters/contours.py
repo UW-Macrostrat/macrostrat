@@ -108,18 +108,18 @@ def contour_tile(data: np.ma.MaskedArray, interval: float) -> bytes:
     )
 
 
-def add_contour_route(factory, reader=None) -> None:
+def add_contour_route(factory, source=None) -> None:
     """Register `/contours/{z}/{x}/{y}` on a mosaic factory, or a single reader's.
 
-    `reader` replaces the factory's own reader for contours alone.
+    `source` replaces the factory's backend or reader for contours alone.
     """
     # A mosaic answers with its assets too; a reader (Mapterhorn) with the image.
     mosaic = hasattr(factory, "backend")
     if mosaic:
         open_source, source_dependency = factory.backend, factory.backend_dependency
     else:
-        open_source = reader or factory.reader
-        source_dependency = factory.reader_dependency
+        open_source, source_dependency = factory.reader, factory.reader_dependency
+    open_source = source or open_source
 
     @factory.router.get(
         "/contours/{z}/{x}/{y}",
