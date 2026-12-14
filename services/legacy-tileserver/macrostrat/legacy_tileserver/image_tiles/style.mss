@@ -20,27 +20,15 @@ average tile response times by a factor of ~10. */
   polygon-fill: [color];
 }
 
+.units[zoom<12] {
+  line-width: 0;
+}
+
 /* Fades in from z10 to keep dense maps quiet. */
-.units[zoom>=10] {
-  line-color: #000;
-  line-opacity: 0.05;
-  line-width: 0.8;
-}
-
-.units[zoom>=11] {
-  line-opacity: 0.0625;
-}
-
 .units[zoom>=12] {
-  line-opacity: 0.075;
-}
-
-.units[zoom>=13] {
-  line-opacity: 0.0875;
-}
-
-.units[zoom>=14] {
-  line-opacity: 0.1;
+  line-color: #888;
+  line-width: 1;
+  line-opacity: 0.4;
 }
 
 /* Water polygons are invisible */
