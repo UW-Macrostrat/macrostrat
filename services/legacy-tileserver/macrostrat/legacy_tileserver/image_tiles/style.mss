@@ -1,77 +1,9 @@
-.units {
-  line-color: #777;
-}
-
-.units[zoom<=3] {
-  line-width: 0.3;
-}
-
-.units[zoom=4] {
-  line-width: 0.4;
-}
-
-.units[zoom=5] {
-  line-width: 0.8;
-}
-
-.units[zoom=6] {
-  line-width: 0.1;
-}
-
-.units[zoom=7] {
-  line-width: 0.2;
-}
-
-.units[zoom=8] {
-  line-width: 0.8;
-}
-
-.units[zoom=9] {
-  line-width: 1;
-}
-
-.units[zoom=10] {
-  line-width: 0.7;
-}
-
-.units[zoom=11] {
-  line-width: 0.85;
-}
-
-.units[zoom=12] {
-  line-width: 2;
-}
-
-.units[zoom=13] {
-  line-width: 2.5;
-}
-
-.units[zoom=14] {
-  line-width: 3.0;
-}
-
-.units[zoom=15] {
-  line-width: 3.5;
-}
-
-.units[zoom=16] {
-  line-width: 4.0;
-}
-
-
 .units[color="null"] {
   polygon-fill: #777777;
 }
 
 .units[color=null] {
   polygon-fill: #777777;
-}
-
-/* Water polygons are invisible */
-.units[color=""] {
-  polygon-comp-op: src-out;
-  polygon-opacity: 0;
-  line-width: 0;
 }
 
 /* This is new in version 2.0 of the tileserver (2023).
@@ -81,6 +13,38 @@ for coloring from the database. This decreases startup time and
 average tile response times by a factor of ~10. */
 .units {
   polygon-fill: [color];
+}
+
+/* A faint outline darkens each unit's own fill, like the web map's unit border. */
+.units {
+  line-color: #000;
+  line-opacity: 0.15;
+  line-width: 0.2;
+}
+
+.units[zoom>=6] {
+  line-width: 0.25;
+}
+
+.units[zoom>=8] {
+  line-opacity: 0.25;
+  line-width: 0.35;
+}
+
+.units[zoom>=12] {
+  line-opacity: 0.35;
+  line-width: 0.5;
+}
+
+.units[zoom>=14] {
+  line-width: 0.75;
+}
+
+/* Water polygons are invisible */
+.units[color=""] {
+  polygon-comp-op: src-out;
+  polygon-opacity: 0;
+  line-width: 0;
 }
 
 
