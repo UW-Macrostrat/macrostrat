@@ -14,10 +14,13 @@ interpolated twice. Mapterhorn does not document a single vertical datum.
 """
 
 import math
-from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Optional
+from threading import Lock
+from time import monotonic
+from typing import Callable, Hashable, Optional
 from warnings import catch_warnings, simplefilter
 
 import httpx
@@ -30,8 +33,12 @@ MAPTERHORN_TILES = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
 TILE_SIZE = 512
 # The deepest tiles seen (Swiss lidar); each place's own depth is searched.
 MAX_ZOOM = 18
-# Decoded tiles are 1 MB each (float32, 512 × 512).
-CACHE_TILES = 64
+# Compressed tiles, about 150 KB each: some 75 MB per worker. Long enough for
+# the image, terrain and contour requests of one view to share their tiles.
+CACHE_TILES = 512
+CACHE_SECONDS = 15 * 60
+# Decoded tiles are 1 MB each (float32, 512 × 512); a request reuses a few.
+DECODED_TILES = 16
 FETCH_THREADS = 8
 
 EARTH_CIRCUMFERENCE = 40_075_016.686
@@ -73,6 +80,61 @@ def _pixel(lng: float, lat: float, zoom: int) -> tuple[int, int, int, int]:
     return tx, ty, px, py
 
 
+class TileCache:
+    """A least-recently-used cache whose entries expire, shared across threads.
+
+    A key being fetched is fetched once: the map asks for a place's image,
+    terrain and contour tiles at the same moment, and the later requests wait
+    for the first. Failures are not cached.
+    """
+
+    def __init__(
+        self,
+        fetch: Callable,
+        maxsize: int,
+        ttl: float,
+        clock: Callable[[], float] = monotonic,
+    ):
+        self.fetch = fetch
+        self.maxsize = maxsize
+        self.ttl = ttl
+        self.clock = clock
+        self._entries: OrderedDict = OrderedDict()
+        self._pending: dict[Hashable, Future] = {}
+        self._lock = Lock()
+
+    def get(self, key: Hashable):
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is not None and self.clock() < entry[0]:
+                self._entries.move_to_end(key)
+                return entry[1]
+            pending = self._pending.get(key)
+            if pending is None:
+                pending = self._pending[key] = Future()
+                owner = True
+            else:
+                owner = False
+        if not owner:
+            return pending.result()
+
+        try:
+            value = self.fetch(*key)
+        except BaseException as err:
+            with self._lock:
+                del self._pending[key]
+            pending.set_exception(err)
+            raise
+        with self._lock:
+            self._entries[key] = (self.clock() + self.ttl, value)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self.maxsize:
+                self._entries.popitem(last=False)
+            del self._pending[key]
+        pending.set_result(value)
+        return value
+
+
 class MapterhornElevation:
     def __init__(self, url: str = MAPTERHORN_TILES, client: httpx.Client = None):
         self.url = url
@@ -82,10 +144,11 @@ class MapterhornElevation:
             timeout=20,
             follow_redirects=True,
         )
-        self._tile = lru_cache(maxsize=CACHE_TILES)(self._fetch)
+        self._downloads = TileCache(self._download, CACHE_TILES, CACHE_SECONDS)
+        self._tile = lru_cache(maxsize=DECODED_TILES)(self._fetch)
 
-    def _fetch(self, z: int, x: int, y: int) -> Optional[numpy.ndarray]:
-        """A decoded tile in metres, or None where Mapterhorn has none."""
+    def _download(self, z: int, x: int, y: int) -> Optional[bytes]:
+        """A tile as Mapterhorn serves it, or None where it has none."""
         try:
             response = self.client.get(self.url.format(z=z, x=x, y=y))
         except httpx.HTTPError as err:
@@ -96,9 +159,16 @@ class MapterhornElevation:
             raise MapterhornUnavailable(
                 f"Mapterhorn answered {response.status_code} for {z}/{x}/{y}"
             )
+        return response.content
+
+    def _fetch(self, z: int, x: int, y: int) -> Optional[numpy.ndarray]:
+        """A decoded tile in metres, or None where Mapterhorn has none."""
+        content = self._downloads.get((z, x, y))
+        if content is None:
+            return None
         with catch_warnings():
             simplefilter("ignore", NotGeoreferencedWarning)
-            with MemoryFile(response.content) as memfile, memfile.open() as src:
+            with MemoryFile(content) as memfile, memfile.open() as src:
                 rgb = src.read(indexes=[1, 2, 3]).astype(numpy.float32)
         return rgb[0] * 256 + rgb[1] + rgb[2] / 256 - 32768
 

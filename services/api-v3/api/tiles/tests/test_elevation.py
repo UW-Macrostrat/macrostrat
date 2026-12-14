@@ -536,18 +536,14 @@ def test_contour_levels_on_a_ramp():
     assert levels[500] and not levels[300]
 
 
-def mapterhorn_app(test_database_url, *, fail=False):
-    """The routes over a stand-in for Mapterhorn: tiles to z14, sea as 0."""
+def mapterhorn_stand_in(*, fail=False):
+    """Mapterhorn with tiles to z14: sea as 0 west of `FINE_OCEAN`, else 1500 m."""
     import numpy
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
 
-    from api.tiles.elevation import build_elevation_router
     from api.tiles.elevation.mapterhorn import (
         MapterhornElevation,
         MapterhornUnavailable,
     )
-    from macrostrat.raster_index import RasterIndex
 
     class StandIn(MapterhornElevation):
         def _fetch(self, z, x, y):
@@ -559,9 +555,22 @@ def mapterhorn_app(test_database_url, *, fail=False):
             row = numpy.where(columns <= FINE_OCEAN[2], 0, 1500)
             return numpy.tile(row, (512, 1)).astype("float32")
 
+    return StandIn()
+
+
+def mapterhorn_app(test_database_url, *, fail=False):
+    """The routes over the stand-in."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.tiles.elevation import build_elevation_router
+    from macrostrat.raster_index import RasterIndex
+
     app = FastAPI()
     app.include_router(
-        build_elevation_router(RasterIndex(test_database_url), mapterhorn=StandIn()),
+        build_elevation_router(
+            RasterIndex(test_database_url), mapterhorn=mapterhorn_stand_in(fail=fail)
+        ),
         prefix="/elevation",
     )
     return TestClient(app)
@@ -611,3 +620,155 @@ class TestMapterhorn:
         client = mapterhorn_app(test_database_url, fail=True)
         url = "/elevation/point/{},{}?backend=mapterhorn".format(*LAND)
         assert client.get(url).status_code == 502
+
+
+class TestMapterhornTiles:
+    """Mapterhorn as a tile layer, with GEBCO from the index under the sea."""
+
+    @pytest.fixture(scope="class")
+    def tiles_client(self, test_database_url, elevation_data):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from api.tiles.elevation.mapterhorn_tiles import mapterhorn_tile_router
+        from macrostrat.raster_index import RasterIndex
+
+        app = FastAPI()
+        prefix = "/rasters/mapterhorn"
+        app.include_router(
+            mapterhorn_tile_router(
+                mapterhorn_stand_in(),
+                RasterIndex(test_database_url),
+                GLOBAL_LAYER,
+                prefix,
+            ),
+            prefix=prefix,
+        )
+        return TestClient(app)
+
+    def read(self, client, z, lng, lat, **params):
+        import io
+
+        import morecantile
+        import numpy
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(lng, lat, z)
+        path = f"/rasters/mapterhorn/tiles/WebMercatorQuad/{z}/{t.x}/{t.y}.npy"
+        response = client.get(path, params=params)
+        assert response.status_code == 200, response.text
+        data = numpy.load(io.BytesIO(response.content))
+        # Band then mask, as titiler's npy encodes a masked image.
+        return data[0], data[1] == 0
+
+    def test_sea_is_filled_from_gebco(self, tiles_client):
+        """A z12 tile on the coast: land from Mapterhorn, sea from GEBCO."""
+        values, masked = self.read(tiles_client, 12, FINE_OCEAN[2], LAND[1])
+        assert not masked.any()
+        assert (values == 1500).any()
+        assert (values < 0).any()
+
+    def test_past_mapterhorn_depth_is_a_404(self, tiles_client):
+        """So the map magnifies the parent it holds; the server searches nothing."""
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(*LAND, 16)
+        path = f"/rasters/mapterhorn/tiles/WebMercatorQuad/16/{t.x}/{t.y}.npy"
+        assert tiles_client.get(path).status_code == 404
+
+    def test_contours_reach_past_mapterhorn_depth(self, tiles_client):
+        """A vector tile that 404s is drawn empty, so contours magnify instead."""
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(FINE_OCEAN[2], LAND[1], 16)
+        path = f"/rasters/mapterhorn/contours/16/{t.x}/{t.y}?interval=500"
+        response = tiles_client.get(path)
+        assert response.status_code == 200, response.text
+        assert len(response.content) > 0
+
+    def test_tiles_take_titiler_rendering(self, tiles_client):
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(*LAND, 12)
+        response = tiles_client.get(
+            f"/rasters/mapterhorn/tiles/WebMercatorQuad/12/{t.x}/{t.y}.png",
+            params=dict(algorithm="terrainrgb", tilesize=512),
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+
+    def test_contours_cross_the_coast(self, tiles_client):
+        import morecantile
+
+        t = morecantile.tms.get("WebMercatorQuad").tile(FINE_OCEAN[2], LAND[1], 12)
+        # Coarse, so the stand-in's 1500 m sea cliff stays under the line limit.
+        path = f"/rasters/mapterhorn/contours/12/{t.x}/{t.y}?interval=500"
+        response = tiles_client.get(path)
+        assert response.status_code == 200, response.text
+        assert len(response.content) > 0
+
+    def test_point_and_tilejson(self, tiles_client):
+        base = "/rasters/mapterhorn"
+        point = tiles_client.get(base + "/point/{},{}".format(*LAND)).json()
+        assert point["values"] == [1500]
+        tilejson = tiles_client.get(base + "/WebMercatorQuad/tilejson.json").json()
+        assert tilejson["maxzoom"] == 18
+        assert base + "/tiles/WebMercatorQuad/{z}/{x}/{y}" in tilejson["tiles"][0]
+
+
+class TestTileCache:
+    def cache(self, fetch, **kwargs):
+        from api.tiles.elevation.mapterhorn import TileCache
+
+        return TileCache(fetch, **{"maxsize": 2, "ttl": 60, **kwargs})
+
+    def test_concurrent_requests_share_one_fetch(self):
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+
+        calls = []
+
+        def fetch(z, x, y):
+            calls.append((z, x, y))
+            time.sleep(0.1)
+            return b"tile"
+
+        cache = self.cache(fetch)
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda _: cache.get((1, 2, 3)), range(4)))
+        assert results == [b"tile"] * 4
+        assert calls == [(1, 2, 3)]
+
+    def test_entries_expire_and_the_oldest_is_evicted(self):
+        now = [0.0]
+        calls = []
+
+        def fetch(*key):
+            calls.append(key)
+            return key
+
+        cache = self.cache(fetch, clock=lambda: now[0])
+        for key in [(0, 0, 0), (1, 0, 0), (0, 0, 0)]:
+            cache.get(key)
+        assert len(calls) == 2
+        cache.get((2, 0, 0))  # evicts (1, 0, 0), the least recently used
+        cache.get((1, 0, 0))
+        assert len(calls) == 4
+        now[0] = 61.0
+        cache.get((1, 0, 0))
+        assert len(calls) == 5
+
+    def test_failures_are_not_kept(self):
+        from api.tiles.elevation.mapterhorn import MapterhornUnavailable
+
+        outcomes = [MapterhornUnavailable("503"), b"tile"]
+
+        def fetch(*key):
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        cache = self.cache(fetch)
+        with pytest.raises(MapterhornUnavailable):
+            cache.get((0, 0, 0))
+        assert cache.get((0, 0, 0)) == b"tile"

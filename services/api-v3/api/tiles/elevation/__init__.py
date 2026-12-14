@@ -37,7 +37,7 @@ from time import monotonic
 from typing import Literal, Optional
 
 import numpy
-from fastapi import APIRouter, FastAPI, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 
 from macrostrat.utils import get_logger
@@ -75,6 +75,8 @@ GEBCO_LAYER = "gebco-2023"
 EARTH_RADIUS = 6_371_008.8
 
 TOPOGRAPHY_PREFIX = "/surfaces/global-topography"
+# Mapterhorn's tiles, rendered like an index layer's.
+MAPTERHORN_TILES_PREFIX = "/rasters/mapterhorn"
 
 # The legacy service sampled 201 points; a client may ask for more, within
 # reason. Windows are read at the sample spacing, so cost grows with samples.
@@ -545,7 +547,8 @@ def register_elevation_routes(
     `database_url` is the raster index (`DATABASE_URL`); `legacy_url` the old
     `elevation` database (`ELEVATION_DATABASE_URL`). Either alone is enough to
     mount; with both, the index answers once it holds an elevation layer.
-    `MAPTERHORN_TILES` overrides Mapterhorn's tile URL; empty turns it off.
+    `MAPTERHORN_TILES` overrides Mapterhorn's tile URL; empty turns it off,
+    and with it the tile routes at `MAPTERHORN_TILES_PREFIX`.
     """
     index = None
     if supports_elevation():
@@ -582,4 +585,18 @@ def register_elevation_routes(
         prefix=TOPOGRAPHY_PREFIX,
         tags=["Surfaces"],
     )
+    if mapterhorn is not None:
+        from ..auth import require_scope
+        from ..rasters import NAMED_LAYER_SCOPE
+        from .mapterhorn_tiles import mapterhorn_tile_router
+
+        # Behind the layers' scope, so it is not an open proxy to Mapterhorn.
+        app.include_router(
+            mapterhorn_tile_router(
+                mapterhorn, index, GEBCO_LAYER, MAPTERHORN_TILES_PREFIX
+            ),
+            prefix=MAPTERHORN_TILES_PREFIX,
+            tags=["Rasters"],
+            dependencies=[Depends(require_scope(NAMED_LAYER_SCOPE))],
+        )
     return True

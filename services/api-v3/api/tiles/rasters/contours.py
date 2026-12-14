@@ -86,7 +86,12 @@ def contour_tile(data: np.ma.MaskedArray, interval: float) -> bytes:
         ]
         if not lines:
             continue
-        geometry = MultiLineString(lines).intersection(_CLIP).simplify(scale / 2)
+        # Levels are separate features, so topology needs no guarding; 15× faster.
+        geometry = (
+            MultiLineString(lines)
+            .intersection(_CLIP)
+            .simplify(scale / 2, preserve_topology=False)
+        )
         if geometry.is_empty:
             continue
         features.append(
@@ -103,8 +108,18 @@ def contour_tile(data: np.ma.MaskedArray, interval: float) -> bytes:
     )
 
 
-def add_contour_route(factory) -> None:
-    """Register `/contours/{z}/{x}/{y}` on a mosaic factory."""
+def add_contour_route(factory, reader=None) -> None:
+    """Register `/contours/{z}/{x}/{y}` on a mosaic factory, or a single reader's.
+
+    `reader` replaces the factory's own reader for contours alone.
+    """
+    # A mosaic answers with its assets too; a reader (Mapterhorn) with the image.
+    mosaic = hasattr(factory, "backend")
+    if mosaic:
+        open_source, source_dependency = factory.backend, factory.backend_dependency
+    else:
+        open_source = reader or factory.reader
+        source_dependency = factory.reader_dependency
 
     @factory.router.get(
         "/contours/{z}/{x}/{y}",
@@ -117,7 +132,7 @@ def add_contour_route(factory) -> None:
         x: Annotated[int, Path(ge=0)],
         y: Annotated[int, Path(ge=0)],
         src_path=Depends(factory.path_dependency),
-        backend_params=Depends(factory.backend_dependency),
+        source_params=Depends(source_dependency),
         interval: Annotated[
             Optional[float],
             Query(gt=0, description="Between lines, in the layer's units"),
@@ -128,9 +143,9 @@ def add_contour_route(factory) -> None:
         tms = factory.supported_tms.get("WebMercatorQuad")
         if interval is None:
             interval = default_interval(z)
-        with factory.backend(src_path, tms=tms, **backend_params.as_dict()) as mosaic:
+        with open_source(src_path, tms=tms, **source_params.as_dict()) as source:
             try:
-                image, assets = mosaic.tile(
+                result = source.tile(
                     x,
                     y,
                     z,
@@ -141,7 +156,13 @@ def add_contour_route(factory) -> None:
                     reproject_method="bilinear",
                 )
             except (NoAssetFoundError, EmptyMosaicError, TileOutsideBounds):
-                image, assets = None, []
+                result = None
+        if result is None:
+            image, assets = None, []
+        elif mosaic:
+            image, assets = result
+        else:
+            image, assets = result, []
 
         content = b""
         if image is not None:
