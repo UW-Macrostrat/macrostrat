@@ -157,6 +157,13 @@ def _raster_layers_chunks() -> list[SchemaDefinition]:
             provides=[settings.srcroot / "schema" / "raster-api"],
             owner=APP_OWNER,
         ),
+        # Groups layers by source; here rather than in the library, as it cites refs.
+        SchemaDefinition(
+            name="raster-datasets",
+            depends_on=["raster-layers", "macrostrat"],
+            provides=[settings.srcroot / "schema" / "raster-datasets"],
+            owner=APP_OWNER,
+        ),
     ]
 
 
