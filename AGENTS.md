@@ -159,7 +159,8 @@ anything against a non-local environment. In short:
 - A `macrostrat.toml` beginning with `config_version = 2` is read by the
   schema-validated loader in `macrostrat.core.config_loader` (model in
   `config_model`); `macrostrat config schema` prints its schema. Files without
-  the key use Dynaconf. Both yield the same `settings` surface; do not add a
+  the key use Dynaconf, which is deprecated and warns on load; do not add
+  features to it. Both yield the same `settings` surface; do not add a
   consumer that depends on which loader produced it.
 
 ## Running things

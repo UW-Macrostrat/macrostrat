@@ -45,6 +45,27 @@ PIPELINES = ("gems", ".tsv", ".csv", ".xls", ".xlsx", ".gpkg", "none")
 LEGEND_KEY = "_legend_key"
 
 
+def lowercase_columns(df: G.GeoDataFrame) -> G.GeoDataFrame:
+    """Lowercase the column names, folding columns that then share a name.
+
+    Layers of one geometry type are concatenated before this, and two of them
+    can spell a field differently (`Type` in GenericPoints, `TYPE` in a wells
+    layer). Lowercasing alone leaves two columns called `type`, and `df["type"]`
+    is then a frame, not a series. Each row takes its first non-null value.
+    """
+    lower = df.columns.str.lower()
+    if not lower.duplicated().any():
+        df.columns = lower
+        return df
+    columns = {}
+    for name in dict.fromkeys(lower):
+        same = df.loc[:, lower == name]
+        columns[name] = (
+            same.iloc[:, 0] if same.shape[1] == 1 else same.bfill(axis=1).iloc[:, 0]
+        )
+    return G.GeoDataFrame(columns, geometry=df.geometry.name.lower(), crs=df.crs)
+
+
 def merge_metadata_polygons(polygon_df, meta_df, join_col) -> G.GeoDataFrame:
     # merge df (polygon df) and legend_df (created df from file)
     # ensure join column is string for both DataFrames
@@ -491,7 +512,7 @@ def ingest_map(
         # preprocess dataframe will take the concatenated polygons, lines, or points df and see if there are any metadata
         # formatted_filenames to append and map based on the pipeline the user chose
         if meta_path:
-            df.columns = df.columns.str.lower()
+            df = lowercase_columns(df)
             df, ingest_pipeline, comments, state = preprocess_dataframe(
                 db,
                 df,

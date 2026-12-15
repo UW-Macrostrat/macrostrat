@@ -40,6 +40,7 @@ from macrostrat.map_utils.slugs import check_slug, staging_table
 
 from . import pipeline
 from .commands.copy_sources import copy_macrostrat_sources
+from .commands.diff_sources import diff_sources
 from .commands.fix_geometries import fix_geometries_command
 from .commands.ingest import ingest_map
 from .commands.prepare_fields import prepare_fields
@@ -136,6 +137,7 @@ cli.add_command(source_info, name="info")
 sources = IngestionCLI(no_args_is_help=True)
 sources.add_command(copy_macrostrat_sources, name="copy")
 sources.add_command(map_sources, name="list")
+sources.add_command(diff_sources, name="diff")
 
 
 def _staging_storage_config() -> "StorageConfig | None":

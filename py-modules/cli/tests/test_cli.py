@@ -139,3 +139,27 @@ def test_cli_config_version_2():
             assert environ.get("SECRET_KEY") == "test-signing-key"
     finally:
         importlib.reload(cfg)
+
+
+def test_legacy_config_warns(capsys):
+    """Only a file without config_version = 2 prints the deprecation warning."""
+    import macrostrat.core.config as cfg
+
+    def load_stderr(config_file, env):
+        with override_environment(
+            MACROSTRAT_CONFIG=str(config_file.resolve()),
+            MACROSTRAT_ENV=env,
+            MACROSTRAT_CONFIG_VERSION="",
+            NO_COLOR="1",
+        ):
+            capsys.readouterr()
+            importlib.reload(cfg)
+            return capsys.readouterr().err
+
+    try:
+        assert "legacy configuration format" in load_stderr(
+            test_cfg_file, "development"
+        )
+        assert "legacy configuration format" not in load_stderr(v2_cfg_file, "local")
+    finally:
+        importlib.reload(cfg)

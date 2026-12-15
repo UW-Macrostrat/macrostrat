@@ -14,6 +14,7 @@ from macrostrat.utils import working_directory
 cli = Typer(
     short_help="Macrostrat tests",
     add_completion=False,
+    no_args_is_help=True,
     help="""
     Run Macrostrat tests.
 

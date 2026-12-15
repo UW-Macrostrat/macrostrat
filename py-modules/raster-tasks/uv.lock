@@ -330,7 +330,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.5.1"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -345,9 +345,9 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/df/f0/c210222627ebafe670c1cc53aff173ad6b7ddf40ba6b59d1e0d9958e1281/macrostrat_raster_index-0.5.1.tar.gz", hash = "sha256:7fbeaeabb347f5a7bc9e5c082edb1c89c70bba0f91ccf304199b02b0411090d8", size = 45566, upload-time = "2026-11-18T21:03:29.178Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4c/80/ba7cf2667997b1c5b178edef2b4d947747e38e9370afc626bf24084f8f4b/macrostrat_raster_index-0.6.1.tar.gz", hash = "sha256:aec132671bee95040813b0952de0819f6c26de95a3ac54dcedbaf26fed56a33a", size = 46776, upload-time = "2026-11-25T20:17:11.621Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/78/ea6868afcbf5a128ed3b51b8fdeb2000e0c574041b751adb4551f9fc6a62/macrostrat_raster_index-0.5.1-py3-none-any.whl", hash = "sha256:3731bfdfe5caa3367bc75c8ec308c859dc44976a09b51c42fcddb31dccf221ec", size = 53228, upload-time = "2026-11-18T21:03:28.239Z" },
+    { url = "https://files.pythonhosted.org/packages/58/8b/0028dee362bde8960f7cdd48ec3007401c19a2b8f43e7e3b67f99ade5e45/macrostrat_raster_index-0.6.1-py3-none-any.whl", hash = "sha256:4961b52d6964b89f0718b7cef4926a15d54eda0766b7ad02d79fffbcc0a10241", size = 54504, upload-time = "2026-11-25T20:17:10.598Z" },
 ]
 
 [package.optional-dependencies]
@@ -381,7 +381,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "macrostrat-raster-index", extras = ["s3", "footprints"], marker = "extra == 'index'", specifier = ">=0.5.0,<1" },
-    { name = "macrostrat-task-runner", editable = "../task-runner" },
+    { name = "macrostrat-task-runner", specifier = ">=0.1.1,<0.2" },
     { name = "pydantic", specifier = ">=2" },
     { name = "rich", marker = "extra == 'index'", specifier = ">=13" },
 ]
@@ -392,23 +392,17 @@ dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "macrostrat-task-runner"
-version = "0.1.0"
-source = { editable = "../task-runner" }
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "macrostrat-database" },
     { name = "pydantic" },
     { name = "redis" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "macrostrat-database", specifier = ">=4.2.0" },
-    { name = "pydantic", specifier = ">=2" },
-    { name = "redis", specifier = ">=4.5" },
+sdist = { url = "https://files.pythonhosted.org/packages/60/5e/9d1e7091e41e8ac2c911f562b976ffa59a9113adf1371f4d7e582ac8e52a/macrostrat_task_runner-0.1.1.tar.gz", hash = "sha256:359da9fc615447e7802a6f2de494e7604b9bfeb9c3d731e199a38aff2305c636", size = 7735, upload-time = "2026-11-23T18:08:28.504Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4e/85/148500d8cfa2b7751b723886d54fcb5443b9857b7980190a163442fd6d6a/macrostrat_task_runner-0.1.1-py3-none-any.whl", hash = "sha256:f6b0615ae2a76ef494f50e9a3ac55468b025322e3c5d458fdd94960d60f305c6", size = 10320, upload-time = "2026-11-23T18:08:27.735Z" },
 ]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
 
 [[package]]
 name = "macrostrat-utils"

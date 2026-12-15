@@ -1,3 +1,4 @@
+import sys
 from enum import Enum
 from os import environ, getenv
 from pathlib import Path
@@ -166,11 +167,21 @@ def _all_environments(config_file: Path):
     return environments_in(config_file)
 
 
+def _warn_legacy_config(config_file: Path):
+    # stderr, so that piped command output stays clean
+    print(
+        f"Warning: {config_file} uses the legacy configuration format, which is "
+        "deprecated and will be removed. Add `config_version = 2` and rename the "
+        "keys the loader reports; see macrostrat.example.toml.",
+        file=sys.stderr,
+    )
+
+
 # Two loaders share this module. A file that declares `config_version = 2`
 # (or a process with MACROSTRAT_CONFIG_VERSION=2) is read by the schema-
-# validated loader in `config_loader`; everything else takes the Dynaconf path
-# below, unchanged. Both produce a `settings` object with the same surface, so
-# nothing after this block needs to know which one it got.
+# validated loader in `config_loader`; everything else takes the deprecated
+# Dynaconf path below. Both produce a `settings` object with the same surface,
+# so nothing after this block needs to know which one it got.
 _config_file = find_macrostrat_config()
 CONFIG_VERSION = config_version(_config_file)
 IS_V2 = CONFIG_VERSION >= 2
@@ -178,6 +189,8 @@ IS_V2 = CONFIG_VERSION >= 2
 if IS_V2:
     settings = load_settings_v2(_config_file, normalize_macrostrat_env(_config_file))
 else:
+    if _config_file is not None:
+        _warn_legacy_config(_config_file)
     settings = MacrostratConfig()
 
     settings.validators.register(

@@ -13,7 +13,7 @@ cli = Typer(name="cache", help="Tile cache management")
 #: How long the admin token the CLI signs for the flush is good for.
 _FLUSH_TOKEN_TTL_SECONDS = 300
 
-#: Profiles holding carto tiles, as in the tileserver's `/cache/refresh/carto`.
+#: Profiles holding carto tiles, as in API v3's `/cache/refresh/carto`.
 _CARTO_PROFILES = ["carto", "carto-slim", "carto-image", "map-carto", "map-carto-full"]
 
 #: Half the width of the Web Mercator square, in metres.
@@ -69,6 +69,21 @@ SELECT count(*) FROM deleted
 """
 
 
+@cli.command(name="profiles")
+def list_profiles():
+    """List the tile cache's profiles, the names `clear --profile` accepts."""
+    from rich import print
+    from rich.table import Table
+
+    db = get_database()
+    rows = db.run_query("SELECT name, format FROM tile_cache.profile ORDER BY id").all()
+
+    table = Table("Profile", "Format")
+    for r in rows:
+        table.add_row(r.name, r.format)
+    print(table)
+
+
 @cli.command(name="clear")
 def clear_cache(
     maps: Optional[list[str]] = Argument(
@@ -81,11 +96,18 @@ def clear_cache(
         "--exclude",
         help="Slug globs to leave out of the selection (e.g. 'arizona-adgm-*')",
     ),
+    profiles: Optional[list[str]] = Option(
+        None,
+        "--profile",
+        "-p",
+        help="Only expire tiles of these profiles (e.g. 'carto-image');"
+        " repeat for several",
+    ),
     yes: bool = Option(False, "--yes", "-y", help="Skip the confirmation prompt"),
     varnish: bool = Option(
         True,
         "--varnish/--no-varnish",
-        help="Also flush Varnish, the cache in front of the tileserver",
+        help="Also flush Varnish, the gateway cache in front of API v3",
     ),
 ):
     """Clear the tile cache: the database's, then Varnish's.
@@ -106,6 +128,11 @@ def clear_cache(
 
     Given maps, only the carto tiles covering each one's extent, across its own
     scale band, are deleted, and Varnish is flushed wholesale.
+
+    Given profiles, only those profiles' tiles are deleted (within the maps, if
+    any are given). The cache is partitioned by generation, not profile, so this
+    is a DELETE: unlogged generations free their space when they rotate, and the
+    logged pinned partition when autovacuum reaches it.
     """
     from macrostrat.core.config import settings
 
@@ -115,8 +142,16 @@ def clear_cache(
     if varnish:
         also = f", then flush Varnish at {settings.base_url}"
 
+    profile_ids = None
+    if profiles:
+        profile_ids = resolve_profiles(db, profiles)
+
     if maps:
-        _clear_maps(db, settings, maps, exclude, yes, varnish, also)
+        _clear_maps(db, settings, maps, exclude, profile_ids, yes, varnish, also)
+        return
+
+    if profiles:
+        _clear_profiles(db, settings, profiles, profile_ids, yes, varnish, also)
         return
 
     # The partitioned parent holds nothing itself; its partitions hold the tiles.
@@ -138,18 +173,10 @@ def clear_cache(
     db.session.commit()
 
     print(f"Truncated tile_cache.tile — reclaimed {size} (about {tiles:,} tiles)")
-
-    if not varnish:
-        return
-    try:
-        banned = flush_varnish(settings)
-    except FlushError as err:
-        print(f"Varnish was not flushed: {err}")
-        raise Exit(1)
-    print(f"Flushed Varnish ({banned})")
+    _flush_varnish_after(settings, varnish)
 
 
-def _clear_maps(db, settings, selectors, exclude, yes, varnish, also):
+def _clear_maps(db, settings, selectors, exclude, profile_ids, yes, varnish, also):
     from macrostrat.map_integration.utils.map_info import resolve_maps
 
     selected = resolve_maps(db, selectors, exclude=exclude)
@@ -163,9 +190,24 @@ def _clear_maps(db, settings, selectors, exclude, yes, varnish, also):
             abort=True,
         )
 
-    deleted = expire_map_tiles(db, [m.id for m in selected])
+    deleted = expire_map_tiles(db, [m.id for m in selected], profile_ids)
     print(f"Deleted {deleted:,} tiles from tile_cache.tile")
+    _flush_varnish_after(settings, varnish)
 
+
+def _clear_profiles(db, settings, names, profile_ids, yes, varnish, also):
+    if not yes:
+        confirm(
+            f"Delete every cached tile of profile(s) {', '.join(names)}{also}?",
+            abort=True,
+        )
+
+    deleted = expire_profile_tiles(db, profile_ids)
+    print(f"Deleted {deleted:,} {', '.join(names)} tiles from tile_cache.tile")
+    _flush_varnish_after(settings, varnish)
+
+
+def _flush_varnish_after(settings, varnish: bool):
     if not varnish:
         return
     try:
@@ -176,16 +218,58 @@ def _clear_maps(db, settings, selectors, exclude, yes, varnish, also):
     print(f"Flushed Varnish ({banned})")
 
 
-def expire_map_tiles(db, source_ids: list[int]) -> int:
-    """Delete cached carto tiles covering each map's extent across its scale band."""
-    profiles = (
+def resolve_profiles(db, names: list[str]) -> list[int]:
+    """Ids of the named tile cache profiles; exits on a name that is not one."""
+    rows = db.run_query(
+        "SELECT name, id FROM tile_cache.profile ORDER BY id",
+    ).all()
+    known = dict(rows)
+    missing = [n for n in names if n not in known]
+    if missing:
+        print(
+            f"Unknown profile(s): {', '.join(missing)}."
+            f" Known profiles: {', '.join(known)}"
+        )
+        raise Exit(1)
+    return [known[n] for n in names]
+
+
+def expire_profile_tiles(db, profile_ids: list[int]) -> int:
+    """Delete every cached tile of the given profiles, one partition at a time."""
+    partitions = (
         db.run_query(
-            "SELECT id FROM tile_cache.profile WHERE name = ANY(:names)",
-            dict(names=_CARTO_PROFILES),
+            "SELECT partition FROM tile_cache.partition_info ORDER BY generation"
         )
         .scalars()
         .all()
     )
+    total = 0
+    for partition in partitions:
+        sql = f"""
+            WITH deleted AS (
+              DELETE FROM tile_cache.{partition}
+              WHERE profile = ANY(:profiles)
+              RETURNING 1
+            )
+            SELECT count(*) FROM deleted
+        """
+        total += db.run_query(sql, dict(profiles=profile_ids)).scalar()
+        # One transaction per partition keeps the pinned partition's WAL bounded.
+        db.session.commit()
+    return total
+
+
+def expire_map_tiles(db, source_ids: list[int], profiles: list[int] = None) -> int:
+    """Delete cached carto tiles covering each map's extent across its scale band."""
+    if profiles is None:
+        profiles = (
+            db.run_query(
+                "SELECT id FROM tile_cache.profile WHERE name = ANY(:names)",
+                dict(names=_CARTO_PROFILES),
+            )
+            .scalars()
+            .all()
+        )
     extents = db.run_query(_MAP_EXTENTS_SQL, dict(source_ids=source_ids)).all()
 
     total = 0

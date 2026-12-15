@@ -310,7 +310,7 @@ def remove(db, source: MapInfo):
 
     This is the inverse of `copy_to_maps`, and is used when a map is being
     re-ingested or removed. It does not delete the source record itself, only
-    the geometry and attribute data in the `maps` schema.
+    the geometry, attribute and legend data in the `maps` schema.
     """
     data = feature_counts(db, source)
 
@@ -321,12 +321,18 @@ def remove(db, source: MapInfo):
     )
 
     if data.n_polygons == 0 and data.n_lines == 0 and data.n_points == 0:
-        log.warning(
-            "Source %s has no data in the maps schema. Nothing to delete.", source.slug
-        )
-        return
+        log.warning("Source %s has no features in the maps schema.", source.slug)
+    else:
+        _delete_map_data(db, source.id)
 
-    _delete_map_data(db, source.id)
+    # Not in `_delete_map_data`: a re-insert keeps the legend. Its rows are what
+    # keep `maps.sources` from being deleted, so they go even when the features
+    # are already gone.
+    db.run_sql(
+        "DELETE FROM maps.legend WHERE source_id = :source_id",
+        dict(source_id=source.id),
+        raise_errors=True,
+    )
 
 
 def _delete_map_data(db, *source_ids):

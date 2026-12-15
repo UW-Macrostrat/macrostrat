@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-30
+
+- Management tasks run on `macrostrat.task_runner` from PyPI; the run ledger moved to `py-modules/task-ledger`.
+
 ## [1.2.0] - 2026-11-19
 
 - Updated Dockerfiles for quicker cached rebuilds

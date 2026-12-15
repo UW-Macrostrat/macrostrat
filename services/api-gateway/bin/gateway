@@ -2,7 +2,7 @@
 # Entrypoint: one image runs as separate Caddy and Varnish containers.
 #
 #   gateway caddy            Caddy with config/caddy/Caddyfile.$GATEWAY_ENV (cluster | local)
-#   gateway varnish [args]   Varnish with config/varnish/$GATEWAY_VCL.vcl (api | tiles)
+#   gateway varnish [args]   Varnish with config/varnish/api.vcl
 #   gateway reload-caddy     reload Caddy's configuration in place
 #   gateway reload-varnish   re-render and reload the VCL, keeping cached objects
 #   gateway validate         check every Caddyfile and VCL
@@ -26,6 +26,12 @@ render_vcl() {
 	echo "$RENDERED/$1.vcl"
 }
 
+# Caddy's {$VAR:default} takes only a literal, so an unsplit API v3 is defaulted here.
+default_hosts() {
+	export MACROSTRAT_API_V3_TILES_HOST="${MACROSTRAT_API_V3_TILES_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
+	export MACROSTRAT_API_V3_RASTER_HOST="${MACROSTRAT_API_V3_RASTER_HOST:-${MACROSTRAT_API_V3_HOST:-}}"
+}
+
 json_value() {
 	if [ -z "$1" ]; then echo null; else echo "\"$1\""; fi
 }
@@ -35,32 +41,33 @@ command=${1:-caddy}
 
 case "$command" in
 caddy)
+	default_hosts
 	exec caddy run --config "$(caddyfile)" --adapter caddyfile
 	;;
 varnish)
-	vcl=$(render_vcl "${GATEWAY_VCL:-api}")
-	exec varnishd -F -f "$vcl" -a ":${VARNISH_HTTP_PORT:-8000}" -s "malloc,${VARNISH_SIZE:-100M}" "$@"
+	vcl=$(render_vcl api)
+	set -- -s "api=malloc,${VARNISH_SIZE:-100M}" -s "tiles=malloc,${VARNISH_TILE_SIZE:-100M}" "$@"
+	exec varnishd -F -f "$vcl" -a ":${VARNISH_HTTP_PORT:-8000}" "$@"
 	;;
 reload-caddy)
+	default_hosts
 	exec caddy reload --config "$(caddyfile)" --adapter caddyfile
 	;;
 reload-varnish)
-	vcl=$(render_vcl "${GATEWAY_VCL:-api}")
+	vcl=$(render_vcl api)
 	exec varnishreload "$vcl"
 	;;
 validate)
+	default_hosts
 	for env in cluster local; do
 		GATEWAY_ENV=$env caddy validate --config "$(GATEWAY_ENV=$env caddyfile)" --adapter caddyfile
 	done
-	# Placeholder backends: varnishd -C only compiles, it never connects
-	export TILESERVER_HOST=${TILESERVER_HOST:-localhost} TILESERVER_LEGACY_HOST=${TILESERVER_LEGACY_HOST:-localhost}
-	for vcl in api tiles; do
-		if ! varnishd -C -f "$(render_vcl $vcl)" >/dev/null 2>"$RENDERED/vcc.log"; then
-			cat "$RENDERED/vcc.log" >&2
-			exit 1
-		fi
-		echo "$vcl.vcl compiles"
-	done
+	# The VCL names its storages, so the compiler has to be told they exist
+	if ! varnishd -C -s api=malloc -s tiles=malloc -f "$(render_vcl api)" >/dev/null 2>"$RENDERED/vcc.log"; then
+		cat "$RENDERED/vcc.log" >&2
+		exit 1
+	fi
+	echo "api.vcl compiles"
 	;;
 write-version)
 	cat >"$1" <<-EOF

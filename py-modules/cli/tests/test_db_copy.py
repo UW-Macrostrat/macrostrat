@@ -7,7 +7,7 @@ from pytest import fixture, mark, raises
 from sqlalchemy.engine.url import URL
 
 from macrostrat.cli.database import copy as copy_module
-from macrostrat.cli.database.copy import LocalCopy, copy_command, describe
+from macrostrat.cli.database.copy import LocalCopy, copy_command
 
 SOURCE = URL.create(
     "postgresql+psycopg",
@@ -53,12 +53,13 @@ def test_arguments_match_the_cluster_copy():
 
 def test_passwords_reach_containers_only_through_their_environment():
     spec = _spec(tables=["maps.sources"], image="postgres:15")
-    for (cmd, env), password in (
+    for command, password in (
         (spec.dump(), "source-secret"),
         (spec.restore(), "local-secret"),
     ):
+        cmd = command.args
         assert not any(password in arg for arg in cmd)
-        assert env["PGPASSWORD"] == password
+        assert command.env["PGPASSWORD"] == password
         # Forwarded by name, so docker reads it from its own environment.
         assert cmd[cmd.index("PGPASSWORD") - 1] == "-e"
         assert "postgres:15" in cmd
@@ -66,15 +67,15 @@ def test_passwords_reach_containers_only_through_their_environment():
 
 def test_dry_run_output_hides_passwords():
     spec = _spec(tables=["maps.sources"])
-    shown = describe(spec.dump()) + describe(spec.restore())
+    shown = spec.dump().describe() + spec.restore().describe()
     assert "secret" not in shown
     assert "PGHOST=db.development.example" in shown
 
 
 def test_containers_reach_a_local_database_by_the_configured_name():
     spec = _spec(tables=["maps.sources"], docker_localhost="host.docker.internal")
-    _, source_env = spec.dump()
-    _, destination_env = spec.restore()
+    source_env = spec.dump().env
+    destination_env = spec.restore().env
     assert source_env["PGHOST"] == "db.development.example"
     assert destination_env["PGHOST"] == "host.docker.internal"
 

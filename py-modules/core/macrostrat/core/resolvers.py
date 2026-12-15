@@ -10,7 +10,6 @@ from pydantic import BaseModel
 class _SourceRootConfig(BaseModel):
     api: Optional[Path] = None
     api_v3: Optional[Path] = None
-    tileserver: Optional[Path] = None
     corelle: Optional[Path] = None
     web: Optional[Path] = None
     map_cache: Optional[Path] = None
@@ -28,7 +27,6 @@ def cast_sources(value):
     return _SourceRootConfig(
         api=get_source("api"),
         api_v3=get_source("api_v3"),
-        tileserver=get_source("tileserver"),
         corelle=get_source("corelle"),
         web=get_source("web"),
         map_cache=get_source("map_cache"),

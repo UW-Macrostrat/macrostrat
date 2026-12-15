@@ -43,10 +43,11 @@ def gated(monkeypatch):
 
 def test_psql_refuses_a_gated_read_without_a_terminal(gated, monkeypatch):
     from macrostrat.cli import database
+    from macrostrat.database.transfer import ToolCommand
 
     # Reaching docker would mean the gate was skipped.
     monkeypatch.setattr(
-        database,
+        ToolCommand,
         "run",
         lambda *a, **k: (_ for _ in ()).throw(
             AssertionError("psql started without passing the read gate")

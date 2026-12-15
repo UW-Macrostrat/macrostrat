@@ -39,6 +39,9 @@ Alternatively, we recommend `mise` to manage UV and Python versions.
 
 Some services (notably the legacy tileserver) use older versions of Python.
 
+- After cloning, run `git submodule update --init`. `uv sync` installs
+  `macrostrat-radosgw-admin` from `submodules/storage-admin`, and fails on an
+  empty submodule with an error that names the package, not the cause.
 - Running `make` will install the Python dependencies and build the application.
 - `make test` will run the test suite.
 - `make install` will install the application into the local root. **Note: this also installs the `ruff` formatter and a pre-commit hook.
