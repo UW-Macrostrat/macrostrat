@@ -1,13 +1,18 @@
 from pathlib import Path
 
-from pytest import fixture, mark
+from pytest import fixture, mark, raises
 
 from macrostrat.map_integration.commands.geodatabase import (
     apply_domains_to_fields,
+    get_compressed_layers,
     get_layer_info,
     get_vector_info,
 )
-from macrostrat.map_integration.commands.ingest import create_dataframe_for_layer
+from macrostrat.map_integration.commands.ingest import (
+    check_readable_layers,
+    create_dataframe_for_layer,
+)
+from macrostrat.map_integration.errors import IngestError
 from macrostrat.map_integration.pipeline import ingestion_context
 
 fixtures_dir = Path(__file__).parent / "fixtures"
@@ -78,3 +83,16 @@ def test_apply_domains(gdb_fn):
     assert "Tipo de Unidad" in df.columns
 
     assert "Eoceno" in df["Epoca (maxima)"].unique()
+
+
+@mark.requires_gdal
+def test_compressed_layers_stop_ingest(gdb_fn):
+    assert get_compressed_layers(gdb_fn) == []
+    check_readable_layers(gdb_fn)
+
+    # Table 14 (0xe) is the Sondajes feature class
+    (gdb_fn / "a0000000e.gdbtable").rename(gdb_fn / "a0000000e.gdbtable.cdf")
+
+    assert get_compressed_layers(gdb_fn) == ["Sondajes"]
+    with raises(IngestError, match="Sondajes"):
+        check_readable_layers(gdb_fn)
