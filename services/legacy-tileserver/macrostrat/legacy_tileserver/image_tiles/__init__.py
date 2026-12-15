@@ -14,6 +14,12 @@ log = get_logger(__name__)
 
 db_url = environ.get("DATABASE_URL")
 
+# Cached for a tile no map covers; the route answers it with a 404.
+NO_MAP_TILE = RenderedTile(b"")
+
+# Octree keeps unit colors closer than Mapnik's default quantizer.
+IMAGE_FORMAT = "png8:m=o"
+
 
 # The maps a raster tile draws, as the vector route names them in
 # `X-Macrostrat-Sources`: resolved maps whose faces meet the tile envelope.
@@ -48,6 +54,10 @@ async def tile_sources(request: Request, tile) -> Optional[list]:
 async def get_image_tile(request: Request, args: CachedTileArgs) -> RenderedTile:
     pool: MapnikMapPool = request.app.state.map_pool
     tile = args.tile
+    sources = await tile_sources(request, tile)
+    if request.app.state.carto_from_compilation and not sources:
+        return NO_MAP_TILE
+
     scale = request.app.state.bands.scale_for_zoom(tile.z)
 
     # TODO: tune PostGIS data sources
@@ -55,7 +65,7 @@ async def get_image_tile(request: Request, args: CachedTileArgs) -> RenderedTile
 
     async with pool.map_context(scale) as _map:
         content = render_tile(_map, tile)
-    return RenderedTile(content, await tile_sources(request, tile))
+    return RenderedTile(content, sources)
 
 
 def render_tile(_map, tile) -> bytes:
@@ -66,4 +76,4 @@ def render_tile(_map, tile) -> bytes:
 
     im = Image(512, 512)
     render(_map, im, 2)
-    return im.tostring("png")
+    return im.tostring(IMAGE_FORMAT)

@@ -91,7 +91,8 @@ async def tile(
     *,
     cache: CacheMode = CacheMode.prefer,
 ):
-    """Raster tiles. Only available for Carto compilation (carto-slim would be the same)."""
+    """Raster tiles. Only available for Carto compilation (carto-slim would be the same).
+    A tile no map covers is a 404; one a map leaves blank, like open water, is not."""
 
     args = CachedTileArgs(
         layer="carto-image",
@@ -100,9 +101,13 @@ async def tile(
         mode=cache,
     )
 
-    return await handle_cached_tile_request(
+    response = await handle_cached_tile_request(
         request, request.app.state.pool, background_tasks, get_image_tile, args
     )
+    # No map here: a 404 lets map clients keep the parent tile.
+    if not response.body:
+        response.status_code = 404
+    return response
 
 
 @app.get("/{layer}/{z}/{x}/{y}.mvt")
