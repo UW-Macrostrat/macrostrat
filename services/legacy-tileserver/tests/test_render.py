@@ -6,20 +6,22 @@ build runs this (see the Dockerfile); elsewhere it is skipped. No database: the
 layers are fed from GeoJSON files in place of the PostGIS datasources.
 """
 
+import asyncio
 import json
-import struct
-import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from morecantile import Tile
 
 mapnik = pytest.importorskip("mapnik")
 
+from macrostrat.legacy_tileserver import image_tiles  # noqa: E402
 from macrostrat.legacy_tileserver.image_tiles import render_tile  # noqa: E402
 from macrostrat.legacy_tileserver.image_tiles.mapnik_styles import (  # noqa: E402
     make_mapnik_xml,
 )
+from macrostrat.tileserver_utils import CachedTileArgs  # noqa: E402
 
 SCALE = "small"
 TILE = Tile(x=1, y=0, z=1)  # longitude 0..180, latitude 0..85
@@ -29,13 +31,18 @@ UNIT_COORDS = [[[20, 10], [160, 10], [160, 75], [20, 75], [20, 10]]]
 LINE_COORDS = [[20, 40], [160, 40]]
 
 
-def geojson(path: Path, geometry: dict, properties: dict) -> Path:
+# An uncolored unit inside the colored one, as a lake is mapped.
+WATER_COORDS = [[[80, 55], [100, 55], [100, 70], [80, 70], [80, 55]]]
+
+
+def geojson(path: Path, *features: tuple[dict, dict]) -> Path:
     path.write_text(
         json.dumps(
             {
                 "type": "FeatureCollection",
                 "features": [
                     {"type": "Feature", "geometry": geometry, "properties": properties}
+                    for geometry, properties in features
                 ],
             }
         )
@@ -43,16 +50,27 @@ def geojson(path: Path, geometry: dict, properties: dict) -> Path:
     return path
 
 
-def load_map(tmp_path, with_line: bool) -> "mapnik.Map":
-    units = geojson(
-        tmp_path / "units.geojson",
-        {"type": "Polygon", "coordinates": UNIT_COORDS},
-        {"map_id": 1, "color": UNIT_COLOR},
-    )
+def load_map(tmp_path, with_line: bool, with_water: bool = False) -> "mapnik.Map":
+    features = [
+        (
+            {"type": "Polygon", "coordinates": UNIT_COORDS},
+            {"map_id": 1, "color": UNIT_COLOR},
+        )
+    ]
+    if with_water:
+        features.append(
+            (
+                {"type": "Polygon", "coordinates": WATER_COORDS},
+                {"map_id": 2, "color": ""},
+            )
+        )
+    units = geojson(tmp_path / "units.geojson", *features)
     lines = geojson(
         tmp_path / "lines.geojson",
-        {"type": "LineString", "coordinates": LINE_COORDS if with_line else []},
-        {"line_id": 1, "type": "dike", "direction": ""},
+        (
+            {"type": "LineString", "coordinates": LINE_COORDS if with_line else []},
+            {"line_id": 1, "type": "dike", "direction": ""},
+        ),
     )
     _map = mapnik.Map(512, 512)
     mapnik.load_map_from_string(_map, make_mapnik_xml(SCALE))
@@ -65,43 +83,10 @@ def load_map(tmp_path, with_line: bool) -> "mapnik.Map":
 
 
 def png_pixels(png: bytes) -> tuple[int, int, bytes]:
-    """Decode an 8-bit RGBA PNG without filtering tricks: (width, height, rgba)."""
-    assert png[:8] == b"\x89PNG\r\n\x1a\n"
-    pos, idat, width, height = 8, b"", 0, 0
-    while pos < len(png):
-        (length,) = struct.unpack(">I", png[pos : pos + 4])
-        kind = png[pos + 4 : pos + 8]
-        data = png[pos + 8 : pos + 8 + length]
-        if kind == b"IHDR":
-            width, height, depth, color_type = struct.unpack(">IIBB", data[:10])
-            assert (depth, color_type) == (8, 6), "expected 8-bit RGBA"
-        elif kind == b"IDAT":
-            idat += data
-        pos += 12 + length
-    raw = zlib.decompress(idat)
-    stride = width * 4
-    rows, prev = [], bytearray(stride)
-    for y in range(height):
-        f = raw[y * (stride + 1)]
-        row = bytearray(raw[y * (stride + 1) + 1 : (y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = row[i - 4] if i >= 4 else 0
-            b = prev[i]
-            c = prev[i - 4] if i >= 4 else 0
-            if f == 1:
-                row[i] = (row[i] + a) & 0xFF
-            elif f == 2:
-                row[i] = (row[i] + b) & 0xFF
-            elif f == 3:
-                row[i] = (row[i] + (a + b) // 2) & 0xFF
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pred = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
-                row[i] = (row[i] + pred) & 0xFF
-        rows.append(bytes(row))
-        prev = row
-    return width, height, b"".join(rows)
+    """Decode a palette PNG: (width, height, rgba)."""
+    assert png[25] == 3, "expected a palette PNG"
+    image = mapnik.Image.fromstring(png)
+    return image.width(), image.height(), image.tostring()
 
 
 def pixel(rgba: bytes, width: int, x: int, y: int) -> tuple[int, int, int, int]:
@@ -128,3 +113,22 @@ def test_a_typed_line_is_drawn(tmp_path):
     )
     # A line across the unit touches at least its own length in pixels.
     assert changed > 200
+
+
+def test_an_uncolored_unit_is_cut_out(tmp_path):
+    _map = load_map(tmp_path, with_line=False, with_water=True)
+    width, _, rgba = png_pixels(render_tile(_map, TILE))
+    # Longitude 90, at latitudes 62 (water) and ~33 (the unit).
+    assert pixel(rgba, width, 256, 285)[3] == 0
+    assert pixel(rgba, width, 256, 400) == (0, 0, 255, 255)
+
+
+def test_a_tile_no_map_covers_is_empty_and_not_drawn(monkeypatch):
+    async def no_sources(request, tile):
+        return None
+
+    monkeypatch.setattr(image_tiles, "tile_sources", no_sources)
+    state = SimpleNamespace(carto_from_compilation=True, map_pool=None)
+    request = SimpleNamespace(app=SimpleNamespace(state=state))
+    args = CachedTileArgs(layer="carto-image", tile=TILE, media_type="image/png")
+    assert asyncio.run(image_tiles.get_image_tile(request, args)).content == b""

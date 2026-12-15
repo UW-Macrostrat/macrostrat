@@ -20,22 +20,41 @@ average tile response times by a factor of ~10. */
   polygon-fill: [color];
 }
 
-.units[zoom<12] {
-  line-width: 0;
+/* Closes the seam that antialiasing leaves between neighboring units. */
+.units {
+  seam/line-color: [color];
+  seam/line-width: 0.25;
+  seam/line-join: round;
 }
 
-/* Fades in from z10 to keep dense maps quiet. */
+/* Contacts, from unit edges: many maps have no contact lines. */
+.units {
+  contact/line-color: #444;
+  contact/line-width: 0.25;
+  contact/line-opacity: 0.25;
+  contact/line-join: round;
+}
+
+.units[zoom>=6] {
+  contact/line-opacity: 0.4;
+}
+
+.units[zoom>=8] {
+  contact/line-opacity: 0.6;
+}
+
 .units[zoom>=12] {
-  line-color: #888;
-  line-width: 1;
-  line-opacity: 0.4;
+  seam/line-width: 0.4;
+  contact/line-width: 0.4;
 }
 
-/* Water polygons are invisible */
+/* Water and other uncolored units come last and cut away neighbors' strokes. */
 .units[color=""] {
-  polygon-comp-op: src-out;
-  polygon-opacity: 0;
-  line-width: 0;
+  polygon-fill: #000;
+  polygon-comp-op: dst-out;
+  seam/line-color: #000;
+  seam/line-width: 0;
+  contact/line-width: 0;
 }
 
 
