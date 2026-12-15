@@ -734,4 +734,8 @@ GRANT INSERT, SELECT, UPDATE, DELETE
 ON ALL TABLES IN SCHEMA macrostrat_api
 TO web_admin;
 
+-- Covers views created after this point, by later chunks or a rebuild.
+ALTER DEFAULT PRIVILEGES FOR ROLE macrostrat IN SCHEMA macrostrat_api
+  GRANT INSERT, SELECT, UPDATE, DELETE ON TABLES TO web_admin;
+
 NOTIFY pgrst, 'reload schema';
