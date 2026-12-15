@@ -246,7 +246,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.9,<0.0.10" },
     { name = "python-slugify", specifier = ">=8.0.4,<9" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.22,<3" },
-    { name = "sqlparse", specifier = ">=0.5.1,<0.6" },
+    { name = "sqlparse", specifier = ">=0.5.1,<0.7" },
     { name = "starlette-cramjam", specifier = ">=0.3,<0.5" },
     { name = "titiler-core", specifier = ">=2.5,<3" },
     { name = "uvicorn", specifier = ">=0.23.2,<0.46.0" },
@@ -1149,7 +1149,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.8.0"
+version = "4.8.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1163,9 +1163,9 @@ dependencies = [
     { name = "sqlalchemy-utils" },
     { name = "sqlparse" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/97/e1/6c5a3f10b7bc45b587f47ab376a59120f7911cbcbcc608a8bb06f77692fa/macrostrat_database-4.8.0.tar.gz", hash = "sha256:f2a16c1dc44843f0e3bfe2fb439703852f8bb46eee8657030e06c98eee859c0f", size = 36351, upload-time = "2026-12-02T09:26:39.632Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/9d/12c033bd3378d7bac1d9723d5609019436db788781346f6b8546b366f308/macrostrat_database-4.8.1.tar.gz", hash = "sha256:fd4b10e3db982770950a38bb5305a21ce1c05e85a5e5bee85b53668e3f9a97cc", size = 36347, upload-time = "2026-12-15T09:41:41.287Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/aa/0c125eaf5cda7d54a0b2988adc63a2ae0593c65ec25dfcc209958f966c18/macrostrat_database-4.8.0-py3-none-any.whl", hash = "sha256:fbe3902fd8b52e6faa167699c51d241678b1c353820214c76f8fb42407e00b5a", size = 43532, upload-time = "2026-12-02T09:26:38.757Z" },
+    { url = "https://files.pythonhosted.org/packages/80/0d/3f1a1545c7cba8ac08bda9afdf3db5013ed4f87adef4262130bfba67fd1e/macrostrat_database-4.8.1-py3-none-any.whl", hash = "sha256:e8ac1b580a563326fe7e104b6c66174d05d0b49ea044106b0421357d28804b63", size = 43533, upload-time = "2026-12-15T09:41:39.726Z" },
 ]
 
 [[package]]
@@ -2957,11 +2957,11 @@ wheels = [
 
 [[package]]
 name = "sqlparse"
-version = "0.5.3"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e5/40/edede8dd6977b0d3da179a342c198ed100dd2aba4be081861ee5911e4da4/sqlparse-0.5.3.tar.gz", hash = "sha256:09f67787f56a0b16ecdbde1bfc7f5d9c3371ca683cfeaa8e6ff60b4807ec9272", size = 84999, upload-time = "2024-12-10T12:05:30.728Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7e/e0/361c764ea58cc1a75f7b4b424a74b08449db8bfa5e9199c7275999fdd1b9/sqlparse-0.6.1.tar.gz", hash = "sha256:ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7", size = 182236, upload-time = "2026-11-01T18:06:45.951Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/5c/bfd6bd0bf979426d405cc6e71eceb8701b148b16c21d2dc3c261efc61c7b/sqlparse-0.5.3-py3-none-any.whl", hash = "sha256:cf2196ed3418f3ba5de6af7e82c694a9fbdbfecccdfc72e281548517081f16ca", size = 44415, upload-time = "2024-12-10T12:05:27.824Z" },
+    { url = "https://files.pythonhosted.org/packages/df/ff/2fee788e82e75be8f210c65c5d103bf44c880e3769c884652a4cd911b8ba/sqlparse-0.6.1-py3-none-any.whl", hash = "sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f", size = 51200, upload-time = "2026-11-01T18:06:47.434Z" },
 ]
 
 [[package]]

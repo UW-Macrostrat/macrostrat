@@ -231,7 +231,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.9,<0.0.10" },
     { name = "python-slugify", specifier = ">=8.0.4,<9" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.22,<3" },
-    { name = "sqlparse", specifier = ">=0.5.1,<0.6" },
+    { name = "sqlparse", specifier = ">=0.5.1,<0.7" },
     { name = "starlette-cramjam", specifier = ">=0.3,<0.5" },
     { name = "titiler-core", specifier = ">=2.5,<3" },
     { name = "uvicorn", specifier = ">=0.23.2,<0.46.0" },
