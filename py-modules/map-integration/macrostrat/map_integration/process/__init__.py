@@ -162,6 +162,13 @@ def pipeline(
     maps: MapSelector,
     delete_existing: bool = False,
     scale: str = None,
+    allow_unattributed: Annotated[
+        bool,
+        Option(
+            "--allow-unattributed",
+            help="Insert even though lith/t_interval/b_interval are entirely null",
+        ),
+    ] = False,
     exclude: MapExclude = None,
     state: MapState = None,
 ):
@@ -184,6 +191,7 @@ def pipeline(
         state=state,
         delete_existing=delete_existing,
         scale=scale,
+        allow_unattributed=allow_unattributed,
         # Its first step is the insert, so a map without polygons yet is the usual case.
         requires=None,
     )
