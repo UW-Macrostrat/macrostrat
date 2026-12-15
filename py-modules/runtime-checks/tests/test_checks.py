@@ -11,6 +11,7 @@ from macrostrat.runtime_checks import (
     ContentType,
     JSONPath,
     MaxElapsed,
+    Near,
     Redirect,
     Status,
     run_checks,
@@ -22,6 +23,7 @@ from macrostrat.runtime_checks.runner import SERVICE_HOSTS
 ROUTES = {
     "/": (200, {"content-type": "text/html"}, "<title>Macrostrat</title>"),
     "/data": (200, {"content-type": "application/json"}, '{"a": {"b": [{"c": 1}]}}'),
+    "/point": (200, {}, '[{"coordinates": [-50.2773, 38.3162]}]'),
     "/old": (301, {"location": "/new"}, ""),
     "/downgrade": (301, {"location": "http://example.org/new"}, ""),
     "/new": (200, {}, "new"),
@@ -59,6 +61,8 @@ def outcome(check):
         Check("missing", "web", "/nothing", [Status(404)]),
         Check("fast", "web", "/", [MaxElapsed(5)]),
         Check("gzip", "web", "/gzipped", [Compressed(), Contains("small")]),
+        Check("near", "web", "/point", [Near("[0].coordinates", [-50.277, 38.316])]),
+        Check("scalar", "web", "/data", [Near("a.b[0].c", 1.005)]),
     ],
 )
 def test_passing(check):
@@ -77,6 +81,15 @@ def test_passing(check):
         (Check("down", "web", "/down"), "ConnectError: refused"),
         (Check("slow", "web", "/", [MaxElapsed(0)]), "expected under 0 s"),
         (Check("plain", "web", "/", [Compressed()]), "uncompressed body"),
+        (
+            Check("far", "web", "/point", [Near("[0].coordinates", [-50.3, 38.4])]),
+            "expected [-50.3, 38.4] ± 0.01",
+        ),
+        (
+            Check("length", "web", "/point", [Near("[0].coordinates", [-50.277])]),
+            "expected [-50.277]",
+        ),
+        (Check("missing-near", "web", "/point", [Near("[1].x", 0)]), "no [1].x"),
     ],
 )
 def test_failing(check, detail):

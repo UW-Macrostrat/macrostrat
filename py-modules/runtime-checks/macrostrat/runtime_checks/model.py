@@ -106,18 +106,57 @@ class JSONPath(Expectation):
     equals: Any = _MISSING
 
     def __call__(self, response):
-        try:
-            value = response.json()
-        except json.JSONDecodeError:
-            return "body is not JSON"
-        for key in _path_keys(self.path):
-            try:
-                value = value[key]
-            except (KeyError, IndexError, TypeError):
-                return f"no {self.path} in body"
+        value, problem = _lookup(response, self.path)
+        if problem:
+            return problem
         if self.equals is not _MISSING and value != self.equals:
             return f"{self.path} is {value!r}, expected {self.equals!r}"
         return None
+
+
+@dataclass(frozen=True)
+class Near(Expectation):
+    """Numbers at a JSON path within `tolerance` of `value`, element-wise for lists.
+
+    For computed results such as rotated coordinates, which differ in the last digits
+    between builds.
+    """
+
+    path: str
+    value: Any
+    tolerance: float = 0.01
+
+    def __call__(self, response):
+        actual, problem = _lookup(response, self.path)
+        if problem:
+            return problem
+        expected = self.value if isinstance(self.value, list) else [self.value]
+        got = actual if isinstance(actual, list) else [actual]
+        try:
+            close = len(got) == len(expected) and all(
+                abs(a - e) <= self.tolerance for a, e in zip(got, expected)
+            )
+        except TypeError:
+            close = False
+        if close:
+            return None
+        return (
+            f"{self.path} is {actual!r}, expected {self.value!r} ± {self.tolerance:g}"
+        )
+
+
+def _lookup(response, path):
+    """The value at `path` in a JSON body, or a failure message."""
+    try:
+        value = response.json()
+    except json.JSONDecodeError:
+        return None, "body is not JSON"
+    for key in _path_keys(path):
+        try:
+            value = value[key]
+        except (KeyError, IndexError, TypeError):
+            return None, f"no {path} in body"
+    return value, None
 
 
 @dataclass(frozen=True)
