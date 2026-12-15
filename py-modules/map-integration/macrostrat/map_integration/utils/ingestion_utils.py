@@ -340,3 +340,35 @@ def insert_sources_metadata(db, data_path, slug: str):
                 source_id=source_id,
             ),
         )
+
+
+#: Text markup that some publishers leave in field names (`K<sub>2</sub>O`).
+_MARKUP = re.compile(r"</?(?:sub|sup|b|i|em|strong|br)\s*/?>", re.IGNORECASE)
+
+
+def clean_field_name(name) -> str:
+    """A field name as words: `K<sub>2</sub>O (%)` as `K2O pct`.
+
+    Markup is dropped, `%` is spelled out, and other punctuation becomes a space.
+    Letters (accented ones too), digits, underscores, case and single spaces stay.
+    """
+    text = _MARKUP.sub("", str(name)).replace("%", " pct ")
+    return " ".join(re.sub(r"[^\w\s]", " ", text).split()) or "field"
+
+
+def clean_field_names(columns) -> list[str]:
+    """Clean each field name, keeping them distinct.
+
+    A cleaned name that is already taken gets a numeric suffix; a field whose
+    name was clean to begin with keeps it.
+    """
+    columns = [str(c) for c in columns]
+    cleaned: list[str] = []
+    for column in columns:
+        name = base = clean_field_name(column)
+        n = 2
+        while name in cleaned or (name != column and name in columns):
+            name = f"{base}_{n}"
+            n += 1
+        cleaned.append(name)
+    return cleaned

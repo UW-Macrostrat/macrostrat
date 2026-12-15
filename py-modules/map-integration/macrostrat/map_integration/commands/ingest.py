@@ -27,7 +27,7 @@ from macrostrat.map_utils.slugs import check_slug, staging_table, table_prefix
 from ..database import get_database
 from ..errors import IngestError
 from ..package.load import ConflictAction
-from ..utils.ingestion_utils import map_t_b_standard
+from ..utils.ingestion_utils import clean_field_names, map_t_b_standard
 from .geodatabase import apply_domains_to_fields, get_layer_info, get_layer_names
 
 console = Console()
@@ -36,26 +36,6 @@ console = Console()
 #: from a .gdb or .gpkg, `.tsv`/`.csv`/`.xls`/`.xlsx` read a legend table,
 #: `.gpkg` maps epoch/period columns to intervals, and `none` merges nothing.
 PIPELINES = ("gems", ".tsv", ".csv", ".xls", ".xlsx", ".gpkg", "none")
-
-
-def copy_safe_columns(columns) -> list[str]:
-    """Column names with `%` spelled out, as `to_postgis` cannot write one.
-
-    GeoPandas doubles a percent sign in the column list of its COPY statement,
-    and psycopg 3 passes the doubled name through, so a field such as
-    `Overdispersion (%)` failed with `column "overdispersion (%%)" does not
-    exist` after the table had been created. A name this collides with gets a
-    numeric suffix.
-    """
-    safe: list[str] = []
-    for column in columns:
-        name = base = str(column).replace("%", "pct")
-        n = 2
-        while name in safe or (name != column and name in columns):
-            name = f"{base}_{n}"
-            n += 1
-        safe.append(name)
-    return safe
 
 
 def merge_metadata_polygons(polygon_df, meta_df, join_col) -> G.GeoDataFrame:
@@ -573,7 +553,7 @@ def ingest_map(
                 continue
             df["geometry"] = df["geometry"].apply(strip_z)
             df = df.dropna(axis=1, how="all")
-            df.columns = copy_safe_columns(df.columns)
+            df.columns = clean_field_names(df.columns)
 
             for i, chunk in enumerate(chunker(df, chunksize)):
                 chunk.to_postgis(
