@@ -239,8 +239,8 @@ the literal it is.
 >
 > The one exception is the local compose stack, which needs its values in
 > plaintext to start. `up`, `restart` and `compose` resolve what the stack
-> reads — the database login, `ELEVATION_DATABASE_URL`, `SECRET_KEY`,
-> `STORAGE_*` — for that invocation only, and only the variables a literal
+> reads — the database login, `SECRET_KEY`, `STORAGE_*` — for that
+> invocation only, and only the variables a literal
 > config has not already exported. No other command does this.
 
 ### Reader by default

@@ -443,6 +443,10 @@ class EnvironmentSettings(BaseModel):
     kube_namespace: Optional[str] = Field(
         None, description="Kubernetes namespace. Enables the `kube` commands."
     )
+    kubectl_command: str = Field(
+        "kubectl",
+        description="Command run as `kubectl`, e.g. a wrapper that reaches the cluster through a VPN.",
+    )
 
     # -- CLI behaviour ----------------------------------------------------------
     env_files: List[Path] = Field(

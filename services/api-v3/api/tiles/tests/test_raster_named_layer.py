@@ -5,6 +5,7 @@ layer created in the admin interface is looked at without a code change.
 """
 
 import pytest
+from fastapi.routing import iter_route_contexts
 
 pytest.importorskip("macrostrat.raster_layers")
 
@@ -93,7 +94,7 @@ def _first_match(app, path):
     from starlette.routing import Match
 
     scope = {"type": "http", "path": path, "method": "GET"}
-    for route in app.routes:
+    for route in iter_route_contexts(app.routes):
         match, _ = route.matches(scope)
         if match == Match.FULL:
             return route.path

@@ -31,7 +31,7 @@ class Profile(str, Enum):
 
 
 # Mirrored in routes.caddy; `test_profiles` holds the two to the same text.
-RASTER_PATH = re.compile(r"^/(cog|rasters|elevation)(/|$)")
+RASTER_PATH = re.compile(r"^/(cog|rasters|surfaces)(/|$)")
 TILE_PATH = re.compile(r"/[0-9]+/[0-9]+/[0-9]+(@[0-9]+x)?(\.[a-z]+)?$|/tilejson\.json$")
 
 # Probes and documentation, answered by every profile.

@@ -4,6 +4,7 @@ Functions for working with a Macrostrat instance in a Kubernetes cluster.
 
 import base64
 import json
+import shlex
 from os import environ
 from subprocess import run
 from typing import Optional
@@ -13,6 +14,7 @@ from typer import Argument, Option, Typer
 
 from macrostrat.app_frame.secrets import REDACTED, refuse_non_interactive_reveal
 from macrostrat.core import app as app_
+from macrostrat.core.exc import MacrostratError
 
 settings = app_.settings
 
@@ -37,9 +39,15 @@ def _kubectl(settings, args, **kwargs):
     if namespace is None:
         raise Exception("No Kubernetes namespace specified.")
 
-    # A proxy or VPN to reach the cluster is set up outside the CLI; kubectl
-    # inherits whatever the shell has.
-    return run(["kubectl", *args], **kwargs)
+    # Reaching the cluster (proxy, VPN) is the configured command's job, not the CLI's.
+    command = shlex.split(getattr(settings, "kubectl_command", None) or "kubectl")
+    res = run([*command, "--namespace", namespace, *args], **kwargs)
+    if res.returncode != 0:
+        raise MacrostratError(
+            f"`{command[0]} {' '.join(args)}` failed (exit code {res.returncode})",
+            (res.stderr or "").strip() or None,
+        )
+    return res
 
 
 def get_secret(settings, secret_name: Optional[str], *, secret_key: str = None):
