@@ -98,7 +98,7 @@ if pyroot := environ.get("MACROSTRAT_PYROOT"):
 
 subsystem_commands = []
 try:
-    pcli = build_paleogeography_subsystem(app, db_subsystem)
+    pcli = build_paleogeography_subsystem(app)
     subsystem_commands.append(pcli)
 except SubsystemLoadError as err:
     app.warnings.append(str(err))

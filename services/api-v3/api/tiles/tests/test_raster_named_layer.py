@@ -57,6 +57,62 @@ def test_serves_the_full_mosaic_route_set(client):
     assert {"layer", "classes", "resampling"} <= {p["name"] for p in tile["parameters"]}
 
 
+def test_serves_the_layers_dataset(client):
+    assert "/rasters/layer/{layer}/dataset" in client.app.openapi()["paths"]
+
+
+def _engine(results):
+    """An engine answering each query in turn; an exception is raised."""
+    from contextlib import nullcontext
+    from unittest.mock import MagicMock
+
+    conn = MagicMock()
+    conn.execute.side_effect = results
+    engine = MagicMock()
+    engine.connect.return_value = nullcontext(conn)
+    return engine
+
+
+def _row(**values):
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    row = MagicMock()
+    row.one_or_none.return_value = SimpleNamespace(**values)
+    return row
+
+
+def test_a_layer_keeps_its_range_where_datasets_are_not_applied():
+    """An older database answers with no dataset, not a 500."""
+    from sqlalchemy.exc import ProgrammingError
+
+    from api.tiles.rasters.dataset import layer_dataset
+
+    class UndefinedColumn(Exception):
+        sqlstate = "42703"
+
+    layer = _row(slug="moho", name="Moho", rescale_range=[-55000, -10000])
+    missing = ProgrammingError("SELECT", {}, UndefinedColumn())
+    res = layer_dataset(_engine([layer, missing]), "moho")
+    assert res.layer.rescale_range == [-55000, -10000]
+    assert res.dataset is None
+
+
+def test_other_database_errors_are_not_hidden():
+    from sqlalchemy.exc import ProgrammingError
+
+    from api.tiles.rasters.dataset import layer_dataset
+
+    class Denied(Exception):
+        sqlstate = "42501"
+
+    layer = _row(slug="moho", name="Moho", rescale_range=None)
+    with pytest.raises(ProgrammingError):
+        layer_dataset(
+            _engine([layer, ProgrammingError("SELECT", {}, Denied())]), "moho"
+        )
+
+
 def test_serves_wmts(client):
     paths = client.app.openapi()["paths"]
     assert "/rasters/layer/{layer}/WMTSCapabilities.xml" in paths

@@ -317,6 +317,7 @@ def _named_layer_router(index, prefix: str):
     from macrostrat.raster_layers import RasterMosaicFactory
 
     from .contours import add_contour_route
+    from .dataset import add_dataset_route
     from .summary import add_summary_route
     from .tile_info import add_tile_info_route
 
@@ -336,6 +337,7 @@ def _named_layer_router(index, prefix: str):
     _limit_to_advertised_zooms(factory, index)
     add_tile_info_route(factory, index)
     add_summary_route(factory, index)
+    add_dataset_route(factory, index)
     add_contour_route(factory)
     return factory.router
 
