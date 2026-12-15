@@ -7,10 +7,10 @@ from typing import Annotated, Iterable, List, Optional, Tuple
 
 import geopandas as G
 import pandas as P
+import shapely
 from geoalchemy2 import Geometry
 from rich.console import Console
 from rich.progress import Progress
-from shapely import wkt
 from shapely.geometry.base import BaseGeometry
 from sqlalchemy import text
 from typer import Argument, Option
@@ -318,9 +318,21 @@ def map_strat_name_ingest(db, df: P.DataFrame) -> P.DataFrame:
 
 def strip_z(g: BaseGeometry | None):
     """Return a 2-D copy of *g* (or None)."""
-    if g is None or g.is_empty or not g.has_z:
-        return g  # already 2D / empty / null
-    return wkt.loads(wkt.dumps(g, output_dimension=2))
+    if g is None or not g.has_z:
+        return g  # already 2D / null
+    # An empty geometry can still carry a Z (a point with NaN coordinates), and
+    # PostGIS refuses it for a 2D column all the same.
+    return shapely.force_2d(g)
+
+
+def drop_empty_geometries(df: G.GeoDataFrame) -> Tuple[G.GeoDataFrame, int]:
+    """Drop features whose geometry is empty; returns the frame and the count.
+
+    A feature with no coordinates has nothing to place on the map. Null
+    geometries are left alone.
+    """
+    empty = df["geometry"].apply(lambda g: g is not None and g.is_empty)
+    return df[~empty].copy(), int(empty.sum())
 
 
 _PACKAGES = "Map packages"
@@ -600,6 +612,18 @@ def ingest_map(
 
             if len(df) == 0:
                 console.print(f"[yellow]Skipping {feature_suffix}: 0 features[/yellow]")
+                continue
+            df, n_empty = drop_empty_geometries(df)
+            if n_empty:
+                note = f"Dropped {n_empty} {feature_suffix} with empty geometry."
+                console.print(f"[yellow]{note}[/yellow]")
+                ingest_results["comments"] = "; ".join(
+                    filter(None, [ingest_results["comments"], note])
+                )
+            if len(df) == 0:
+                console.print(
+                    f"[yellow]Skipping {feature_suffix}: no features left[/yellow]"
+                )
                 continue
             df["geometry"] = df["geometry"].apply(strip_z)
             df = df.dropna(axis=1, how="all")
