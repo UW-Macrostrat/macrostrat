@@ -7,9 +7,15 @@ takes its prefix from `table_prefix()` rather than from the slug itself.
 """
 
 import re
+from hashlib import sha256
 
 SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 STAGING_KINDS = ("polygons", "lines", "points")
+
+#: The longest prefix whose names all fit Postgres's 63 bytes. The tightest is the
+#: spatial index GeoPandas creates, `idx_<prefix>_polygons_geometry`.
+MAX_TABLE_PREFIX = 63 - len("idx_") - len("_polygons") - len("_geometry")
+_HASH_LENGTH = 8
 
 _SLUG = re.compile(SLUG_PATTERN)
 _SEPARATORS = re.compile(r"[^a-z0-9]+")
@@ -34,22 +40,6 @@ def check_slug(slug: str) -> str:
     )
 
 
-#: The longest slug `maps ingest` can stage. GeoPandas names the spatial index
-#: `idx_<prefix>_polygons_geometry`, and Postgres identifiers stop at 63 bytes.
-MAX_STAGING_SLUG = 63 - len("idx_") - len("_polygons") - len("_geometry")
-
-
-def check_staging_slug(slug: str) -> str:
-    """`check_slug`, and that the slug's staging tables can be indexed."""
-    check_slug(slug)
-    if len(slug) > MAX_STAGING_SLUG:
-        raise InvalidSlug(
-            f"Map slug {slug!r} is {len(slug)} characters; staging tables allow "
-            f"{MAX_STAGING_SLUG} (their index names must fit Postgres's 63)"
-        )
-    return slug
-
-
 def is_slug(slug: str) -> bool:
     return _SLUG.match(slug) is not None
 
@@ -66,8 +56,16 @@ def slug_forms(value: str) -> tuple[str, ...]:
 
 
 def table_prefix(slug: str) -> str:
-    """The identifier prefix for a slug's tables: `az-littlehorn-100k` -> `az_littlehorn_100k`."""
-    return slug.replace("-", "_")
+    """The identifier prefix for a slug's tables: `az-littlehorn-100k` -> `az_littlehorn_100k`.
+
+    A prefix over `MAX_TABLE_PREFIX` is cut short and ends in a hash of the whole,
+    so long slugs that differ only at the end keep separate tables.
+    """
+    prefix = slug.replace("-", "_")
+    if len(prefix) <= MAX_TABLE_PREFIX:
+        return prefix
+    digest = sha256(prefix.encode()).hexdigest()[:_HASH_LENGTH]
+    return f"{prefix[: MAX_TABLE_PREFIX - _HASH_LENGTH - 1].rstrip('_')}_{digest}"
 
 
 def staging_table(slug: str, kind: str) -> str:

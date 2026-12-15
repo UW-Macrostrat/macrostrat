@@ -1,8 +1,10 @@
 from contextlib import contextmanager
 from pathlib import Path
 
+import geopandas as G
 import pytest
 from psycopg.sql import Identifier
+from shapely.geometry import box
 
 from macrostrat.core.database import database_context
 from macrostrat.database import Database
@@ -165,3 +167,28 @@ def test_map_staging(test_db, region_path):
     assert bounds.has_web_geom
 
     print(f"✅ {region_path.name} passed the map ingestion staging test suite!\n")
+
+
+@pytest.mark.requires_gdal
+def test_long_slugs_are_staged_separately(test_db, tmp_path):
+    """A slug over 41 characters failed at the spatial index, whose name was
+    too long for Postgres."""
+    base = "test-a-slug-that-is-much-too-long-for-a-spatial-index-name"
+    for n, slug in enumerate((f"{base}-a", f"{base}-b"), start=1):
+        path = tmp_path / f"{n}.geojson"
+        G.GeoDataFrame(
+            {"name": ["unit"] * n}, geometry=[box(0, 0, 1, 1)] * n, crs=4326
+        ).to_file(path, driver="GeoJSON")
+        ingest_map(slug, [path], if_exists="replace")
+
+    for n, slug in enumerate((f"{base}-a", f"{base}-b"), start=1):
+        table = staging_table(slug, "polygons")
+        recorded = test_db.run_query(
+            "SELECT primary_table FROM maps.sources WHERE slug = :slug",
+            dict(slug=slug),
+        ).scalar()
+        assert recorded == table
+        count = test_db.run_query(
+            "SELECT count(*) FROM {table}", dict(table=Identifier("sources", table))
+        ).scalar()
+        assert count == n

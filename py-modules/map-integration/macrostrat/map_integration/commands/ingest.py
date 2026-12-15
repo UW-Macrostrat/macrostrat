@@ -22,11 +22,7 @@ from macrostrat.map_integration.utils.gems_utils import (
     map_points_to_preferred_fields,
     transform_gdb_layer,
 )
-from macrostrat.map_utils.slugs import (
-    check_staging_slug,
-    staging_table,
-    table_prefix,
-)
+from macrostrat.map_utils.slugs import check_slug, staging_table, table_prefix
 
 from ..database import get_database
 from ..errors import IngestError
@@ -360,9 +356,6 @@ def ingest_map(
             f" (got {pipeline!r})"
         )
 
-    # Before the maps.sources row is written, not after it at the first index.
-    check_staging_slug(slug)
-
     db = get_database()
 
     console.print("[bold]Ingesting map data for source [bold blue]" + slug)
@@ -374,7 +367,7 @@ def ingest_map(
     # Add to map-sources table
     db.run_sql(
         "INSERT INTO maps.sources (primary_table, slug) VALUES (:table, :slug) ON CONFLICT DO NOTHING",
-        dict(table=staging_table(slug, "polygons"), slug=slug),
+        dict(table=staging_table(check_slug(slug), "polygons"), slug=slug),
     )
 
     success_count = 0
