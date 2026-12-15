@@ -66,17 +66,110 @@ def lowercase_columns(df: G.GeoDataFrame) -> G.GeoDataFrame:
     return G.GeoDataFrame(columns, geometry=df.geometry.name.lower(), crs=df.crs)
 
 
-def merge_metadata_polygons(polygon_df, meta_df, join_col) -> G.GeoDataFrame:
-    # merge df (polygon df) and legend_df (created df from file)
+#: (polygon column, legend column) pairs that tell apart legend rows sharing a
+#: map unit code, tried in order: a compilation's legend has a row per code per
+#: source map (Oregon, NGMDB 118650), and some legends repeat a code under
+#: another symbol.
+LEGEND_TIEBREAKERS = (("datasourceid", "descriptionsourceid"), ("symbol", "symbol"))
+
+_LEGEND_ROW = "_legend_row"
+
+
+def settle_legend_rows(
+    polygon_df, meta_df, join_col
+) -> Tuple[P.DataFrame, P.Series, str]:
+    """One legend row for each polygon, where a code is on several rows.
+
+    Returns the legend, the label of the legend row each polygon takes (null
+    where the legend has none), and a note on the repeated codes.
+
+    A polygon whose code is repeated takes the row a `LEGEND_TIEBREAKERS` pair
+    matches, where it matches exactly one. Failing that it takes a row
+    appended to the legend that holds only the values the code's rows agree
+    on: rows that are copies of each other lose nothing, and a field they
+    differ on is left null, not guessed.
+    """
+    legend = meta_df.reset_index(drop=True)
+    keys = polygon_df[join_col].astype(str)
+    legend_keys = legend[join_col].astype(str)
+    repeated = legend_keys.duplicated(keep=False)
+    once = legend_keys[~repeated]
+    rows = keys.map(P.Series(once.index, index=once.values)).astype(object)
+    if not repeated.any():
+        return legend, rows, ""
+
+    many = legend[repeated]
+    open_ = keys.isin(set(legend_keys[repeated]))
+    settled = []
+    for polygon_col, legend_col in LEGEND_TIEBREAKERS:
+        if polygon_col not in polygon_df or legend_col not in many:
+            continue
+        pairs = P.MultiIndex.from_arrays(
+            [legend_keys[repeated], many[legend_col].astype(str)]
+        )
+        distinct = ~pairs.duplicated(keep=False) & ~_blank(many[legend_col]).values
+        lookup = P.Series(many.index[distinct], index=pairs[distinct])
+        todo = open_ & rows.isna() & ~_blank(polygon_df[polygon_col])
+        found = lookup.reindex(
+            P.MultiIndex.from_arrays(
+                [keys[todo], polygon_df.loc[todo, polygon_col].astype(str)]
+            )
+        )
+        rows[todo] = found.astype(object).where(found.notna(), None).values
+        if n := int(found.notna().sum()):
+            settled.append(f"{n} by {polygon_col}")
+
+    # What a code's rows agree on, for the polygons nothing told apart.
+    left = open_ & rows.isna()
+    if left.any():
+        many_keys = legend_keys[repeated]
+        wanted = many_keys.isin(set(keys[left]))
+        groups = many[wanted].groupby(many_keys[wanted], sort=False)
+        agreed = groups.first().where(groups.nunique(dropna=False) == 1)
+        agreed[join_col] = agreed.index
+        agreed.index = range(len(legend), len(legend) + len(agreed))
+        legend = P.concat([legend, agreed.astype(object)])
+        rows[left] = keys[left].map(P.Series(agreed.index, index=agreed[join_col]))
+
+    counts = legend_keys[repeated].value_counts(sort=False)
+    counts = counts[counts.index.isin(set(keys))]
+    if counts.empty:
+        return legend, rows, ""
+    note = (
+        f"{len(counts)} map unit codes are on more than one legend row: "
+        + ", ".join(f"{code} ({n})" for code, n in counts.items())
+        + f". Of their {int(open_.sum())} polygons, "
+        + "".join(f"{s} matched one row, " for s in settled)
+        + f"{int(left.sum())} took only what the rows agree on. "
+    )
+    return legend, rows, note
+
+
+def merge_metadata_polygons(
+    polygon_df, meta_df, join_col, notes: Optional[List[str]] = None
+) -> G.GeoDataFrame:
+    """The polygons with their legend row's columns: one row out per polygon,
+    whatever the legend repeats (`settle_legend_rows`, whose note is appended
+    to `notes`)."""
     # ensure join column is string for both DataFrames
     polygon_df[join_col] = polygon_df[join_col].astype(str)
     meta_df[join_col] = meta_df[join_col].astype(str)
-    # merge metadata into geodataframe
-    merged_df = polygon_df.merge(
-        meta_df, on=join_col, how="left", suffixes=("", "_meta")
+    legend, rows, note = settle_legend_rows(polygon_df, meta_df, join_col)
+    if note:
+        console.print(f"[yellow]{note}[/yellow]")
+        if notes is not None:
+            notes.append(note)
+    merged_df = polygon_df.assign(**{_LEGEND_ROW: rows.values}).merge(
+        legend.drop(columns=join_col),
+        left_on=_LEGEND_ROW,
+        right_index=True,
+        how="left",
+        suffixes=("", "_meta"),
+        validate="many_to_one",
     )
-    # Drop duplicate columns (after merge)
-    return merged_df
+    # Merging a column against an index takes the index's labels.
+    merged_df.index = polygon_df.index
+    return merged_df.drop(columns=_LEGEND_ROW)
 
 
 #: A legend column kept beside the polygons' own under a name other than
@@ -240,7 +333,11 @@ def preprocess_dataframe(
 
     # merge polygons and metadata dataframes before inserting into the db
 
-    merged_df = merge_metadata_polygons(poly_line_pt_df, meta_df, join_col)
+    notes = []
+    merged_df = merge_metadata_polygons(poly_line_pt_df, meta_df, join_col, notes)
+    if notes:
+        comments += "".join(notes)
+        state = state or "pending"
     if pipeline == "gems":
         merged_df = name_dmu_columns(poly_line_pt_df, merged_df)
         merged_df = merged_df.drop(columns=[LEGEND_KEY], errors="ignore")
