@@ -44,6 +44,27 @@ def build_carto_plate_index_for_scale(db, scale):
     console.print("Done!")
 
 
+COLUMNS_DATASET = "macrostrat_columns"
+
+
+def load_macrostrat_columns(db):
+    """Replace Corelle's `macrostrat_columns` features with active columns, and re-cache."""
+    from corelle.engine.query import get_sql
+
+    load = text(
+        Path(relative_path(__file__, "sql", "load-macrostrat-columns.sql")).read_text()
+    )
+    params = dict(dataset_id=COLUMNS_DATASET)
+    with db.engine.begin() as conn:
+        conn.execute(
+            text("DELETE FROM corelle.feature WHERE dataset_id = :dataset_id"), params
+        )
+        count = conn.execute(load, params).rowcount
+        console.print(f"Loaded {count} columns; caching them for each model")
+        conn.execute(get_sql("cache-feature-dataset"), params)
+    console.print("Done!")
+
+
 fixtures = Path(relative_path(__file__, "fixtures"))
 
 

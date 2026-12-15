@@ -2,6 +2,9 @@ from os import environ
 
 from typer import Context, Typer
 
+from macrostrat.app_frame.environments import AccessScope
+from macrostrat.core.safety import writes
+
 from ...database import get_db
 from .corelle import build_carto_plate_index, create_corelle_fixtures
 
@@ -70,6 +73,14 @@ def build_paleogeography_subsystem(app, db_subsystem):
 
         db = get_db()
         build_carto_plate_index(db)
+
+    @paleo_app.command(name="load-columns")
+    @writes(AccessScope.Data, action="Corelle column load")
+    def _load_columns():
+        """Load active Macrostrat columns as Corelle's `macrostrat_columns` features"""
+        from .corelle import load_macrostrat_columns
+
+        load_macrostrat_columns(get_db())
 
     def update_corelle(db):
         environ["CORELLE_DB"] = _corelle_url(app)
