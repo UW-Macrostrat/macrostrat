@@ -14,6 +14,9 @@ def check(
     tiles_url: Optional[str] = Option(
         None, help="Check this URL instead of the environment's tiles_url."
     ),
+    rotate_url: Optional[str] = Option(
+        None, help="Check this URL instead of the environment's rotate_url."
+    ),
     json: bool = Option(False, "--json", help="Print results as JSON."),
     junit: Optional[Path] = Option(None, help="Also write results as JUnit XML."),
     timeout: float = Option(10, help="Seconds to wait for each response."),
@@ -51,6 +54,7 @@ def check(
     hosts = {
         "base_url": base_url or settings.base_url,
         "tiles_url": tiles_url or getattr(settings, "tiles_url", None),
+        "rotate_url": rotate_url or getattr(settings, "rotate_url", None),
     }
     checks = [c for c in [*CATALOG, *STORAGE_ROUTES] if c.service in services]
     results = run_checks(checks, hosts, timeout=timeout)

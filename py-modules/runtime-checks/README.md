@@ -17,8 +17,9 @@ Check(
 )
 ```
 
-Services reach their host through the environment's `base_url`, or `tiles_url`
-for the tileserver; a service whose host is unset is skipped with a warning.
+Services reach their host through the environment's `base_url`, `tiles_url` for
+the tileserver, or `rotate_url` for the plate rotation service; a service whose
+host is unset is skipped with a warning.
 
 ```sh
 macrostrat check                                   # active environment

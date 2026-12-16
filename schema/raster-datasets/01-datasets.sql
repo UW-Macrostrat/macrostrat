@@ -21,7 +21,10 @@ CREATE TABLE raster_layers.dataset_layer (
     layer text PRIMARY KEY
         REFERENCES raster_layers.layer (slug) ON UPDATE CASCADE ON DELETE CASCADE,
     dataset text NOT NULL
-        REFERENCES raster_layers.dataset (slug) ON UPDATE CASCADE ON DELETE CASCADE
+        REFERENCES raster_layers.dataset (slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    /** Place in the dataset's sequence, set by its source: a stack's surfaces
+      from the top down, for instance. Unplaced layers follow, by slug. */
+    position integer
 );
 
 CREATE INDEX dataset_layer_dataset_idx ON raster_layers.dataset_layer (dataset);

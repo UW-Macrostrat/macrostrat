@@ -9,6 +9,7 @@ from .model import (
     Expectation,
     JSONPath,
     MaxElapsed,
+    Near,
     NonEmpty,
     Redirect,
     Result,
