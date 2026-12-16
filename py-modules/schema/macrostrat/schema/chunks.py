@@ -18,6 +18,8 @@ pulled out; the dependency chain preserves today's exact application order.
 from pathlib import Path
 from typing import Optional, Union
 
+from corelle.engine.schema_app import schema_definition as corelle_schema
+
 from macrostrat.app_frame.environments import EnvironmentClass, classes_up_to
 from macrostrat.core import APP_OWNER
 from macrostrat.core.config import settings
@@ -123,6 +125,8 @@ def all_chunks() -> list[SchemaDefinition]:
             schema_dir / "_dev_definitions", owner=APP_OWNER, environments=_DEV_ENVS
         ),
         *build_schema_config(),
+        # Plate-rotation models. Corelle owns the SQL; API v3's `/rotate` reads the tables.
+        corelle_schema(owner=APP_OWNER, depends_on=["public"]),
     ]
 
 

@@ -10,8 +10,8 @@ from pathlib import Path
 
 from sqlalchemy import create_engine
 
-from macrostrat.schema.chunks import chunks_for_environment
-from macrostrat.schema_management import SchemaDefinition
+from macrostrat.schema.chunks import chunks_for_class, chunks_for_environment
+from macrostrat.schema_management import EnvironmentClass, SchemaDefinition
 from macrostrat.schema_management.chunks.composer import (
     build_schema,
     dependency_closure,
@@ -93,3 +93,13 @@ def test_application_order_follows_dependency_chain():
 def test_dependency_closure_of_macrostrat():
     chunks = chunks_for_environment(_ENV)
     assert dependency_closure(chunks, "macrostrat") == {"public", "macrostrat"}
+
+
+def test_corelle_schema_is_built_in_every_environment():
+    for env_class in EnvironmentClass:
+        chunks = {c.name: c for c in chunks_for_class(env_class)}
+        assert chunks["corelle"].owner == "macrostrat"
+        assert dependency_closure(list(chunks.values()), "corelle") == {
+            "public",
+            "corelle",
+        }
