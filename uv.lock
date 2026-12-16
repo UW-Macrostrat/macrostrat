@@ -634,27 +634,28 @@ wheels = [
 
 [[package]]
 name = "corelle-client"
-version = "2.2.0"
+version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "numpy-quaternion" },
     { name = "shapely" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7e/61/a9078b339f1a2a5d02ac599c36a084a1b2b0c0e178f870f33a70810222bb/corelle_client-2.2.0.tar.gz", hash = "sha256:c9c3f6f8fd5dd4ce491b6c173339ed0592913636e707e0f841ad67bb4cffa6fb", size = 3056, upload-time = "2026-12-15T09:04:53.701Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9a/19/6c385de07f56a7ad49f4a001729379bfd1d0319d765f68e31e7f62af4c0a/corelle_client-2.3.0.tar.gz", hash = "sha256:308290dcf6f3f1f58ce69cf4cbecc5d827fb72ca019ce6f8f37d84c1c80a98df", size = 3046, upload-time = "2026-12-15T18:56:19.231Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f2/6a/b36952b2ba60a5530dc27f9f51dd5ac696004020b374c514b1d2d3fa58af/corelle_client-2.2.0-py3-none-any.whl", hash = "sha256:52f6c590fa526a5df60e1e7ba390068e9a79b999a5c65bdaa88e330e540b3d04", size = 4174, upload-time = "2026-12-15T09:04:53.094Z" },
+    { url = "https://files.pythonhosted.org/packages/98/f6/97882e9540283b50ade4044afae85a600df84955706e2947ef4f1791fb63/corelle_client-2.3.0-py3-none-any.whl", hash = "sha256:67679af94f2564d8ab5740a62cb0e27e7ab5870f1c66c9095549492fe31d8d92", size = 4170, upload-time = "2026-12-15T18:56:18.539Z" },
 ]
 
 [[package]]
 name = "corelle-engine"
-version = "3.0.2"
+version = "3.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "corelle-client" },
     { name = "geoalchemy2" },
     { name = "macrostrat-database" },
+    { name = "macrostrat-schema-management" },
     { name = "macrostrat-utils" },
     { name = "numpy" },
     { name = "numpy-quaternion" },
@@ -662,9 +663,9 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/cf/1c3deaa33ccd269ad2a1766d1d49655e0519c7ef1fa0aca4a78bc5ef9258/corelle_engine-3.0.2.tar.gz", hash = "sha256:3e2a18042bec4e5ea06eca1fd38dc63ba9ded43ee00b03ca4c8e0868b693dac2", size = 42632, upload-time = "2026-12-15T10:58:44.89Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/c2/c8895867a5b3e4eaf51368df1744446f23c6974d7c0f66f8b7d753a7ff1e/corelle_engine-3.1.0.tar.gz", hash = "sha256:ea7b4b15e7e230be489d3a7bbbe9ef7f01812f96d79e9c23e537acfe9f96bea4", size = 44679, upload-time = "2026-12-15T18:56:21.471Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9f/aa/527ba3550412a73a1e8cde3a100a875c269d58192dcdfbc755393b53c0b2/corelle_engine-3.0.2-py3-none-any.whl", hash = "sha256:b45197c65c13d6fcc886f9d0730817d07926ad5f04be8822e88ea48dd96e0664", size = 24352, upload-time = "2026-12-15T10:58:43.983Z" },
+    { url = "https://files.pythonhosted.org/packages/50/02/a898f8d78dd626d08306c637e594d45d47d23c8dc6f710c80c3b346ec95f/corelle_engine-3.1.0-py3-none-any.whl", hash = "sha256:9b1bf2e7d8197b4da57d4655f4dc7ba6d50a2fd66cd9c229d9482cf78f7b11aa", size = 25569, upload-time = "2026-12-15T18:56:20.503Z" },
 ]
 
 [[package]]
@@ -1439,7 +1440,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.8.0"
+version = "4.8.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -1453,9 +1454,9 @@ dependencies = [
     { name = "sqlalchemy-utils" },
     { name = "sqlparse" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/97/e1/6c5a3f10b7bc45b587f47ab376a59120f7911cbcbcc608a8bb06f77692fa/macrostrat_database-4.8.0.tar.gz", hash = "sha256:f2a16c1dc44843f0e3bfe2fb439703852f8bb46eee8657030e06c98eee859c0f", size = 36351, upload-time = "2026-12-02T09:26:39.632Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/9d/12c033bd3378d7bac1d9723d5609019436db788781346f6b8546b366f308/macrostrat_database-4.8.1.tar.gz", hash = "sha256:fd4b10e3db982770950a38bb5305a21ce1c05e85a5e5bee85b53668e3f9a97cc", size = 36347, upload-time = "2026-12-15T09:41:41.287Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/aa/0c125eaf5cda7d54a0b2988adc63a2ae0593c65ec25dfcc209958f966c18/macrostrat_database-4.8.0-py3-none-any.whl", hash = "sha256:fbe3902fd8b52e6faa167699c51d241678b1c353820214c76f8fb42407e00b5a", size = 43532, upload-time = "2026-12-02T09:26:38.757Z" },
+    { url = "https://files.pythonhosted.org/packages/80/0d/3f1a1545c7cba8ac08bda9afdf3db5013ed4f87adef4262130bfba67fd1e/macrostrat_database-4.8.1-py3-none-any.whl", hash = "sha256:e8ac1b580a563326fe7e104b6c66174d05d0b49ea044106b0421357d28804b63", size = 43533, upload-time = "2026-12-15T09:41:39.726Z" },
 ]
 
 [[package]]
@@ -1800,6 +1801,7 @@ version = "1.1.0"
 source = { editable = "py-modules/schema" }
 dependencies = [
     { name = "click" },
+    { name = "corelle-engine" },
     { name = "httpx" },
     { name = "macrostrat-app-frame" },
     { name = "macrostrat-core" },
@@ -1815,6 +1817,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.1.0,<10" },
+    { name = "corelle-engine", specifier = ">=3.1.0,<4" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "macrostrat-app-frame", specifier = ">=3.3.1,<4" },
     { name = "macrostrat-core", editable = "py-modules/core" },

@@ -22,7 +22,8 @@ dependencies = [
     "pytest>=8.3.4,<9",
     "httpx>=0.28.1",
     "macrostrat.map-topology[topology]",
-    "macrostrat.core"
+    "macrostrat.core",
+    "corelle.engine>=3.1.0,<4",
 ]
 
 [tool.uv.sources]
