@@ -473,6 +473,12 @@ ALTER TABLE ONLY macrostrat_kg.source_text
 ALTER TABLE ONLY macrostrat_kg.all_runs
     ADD CONSTRAINT user_id_check FOREIGN KEY (user_id) REFERENCES macrostrat_kg.users(internal_user_id);
 
+ALTER TABLE ONLY macrostrat_kg.entity_type
+    ADD CONSTRAINT entity_type_user_id_fkey FOREIGN KEY (user_id) REFERENCES macrostrat_kg.users(internal_user_id);
+
+ALTER TABLE ONLY macrostrat_kg.relationship_type
+    ADD CONSTRAINT relationship_type_user_id_fkey FOREIGN KEY (user_id) REFERENCES macrostrat_kg.users(internal_user_id);
+
 ALTER TABLE ONLY macrostrat_kg.all_runs
     ADD CONSTRAINT all_runs_root_id_fkey FOREIGN KEY (root_id) REFERENCES macrostrat_kg.macrostrat_terms(id) ON DELETE SET NULL;
 

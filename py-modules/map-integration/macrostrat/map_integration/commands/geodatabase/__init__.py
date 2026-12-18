@@ -21,6 +21,24 @@ def get_layer_names(ds: Path):
     return [lyr["name"] for lyr in info["layers"]]
 
 
+def get_compressed_layers(ds: Path) -> list[str]:
+    """Names of the layers a file geodatabase stores in Esri's Compressed Data
+    Format (`a<n>.gdbtable.cdf`). GDAL's OpenFileGDB driver cannot read these and
+    leaves them out of its layer list with only a warning."""
+    ds = Path(ds)
+    if not ds.is_dir():
+        return []
+    files = sorted(ds.glob("*.gdbtable.cdf"))
+    if not files:
+        return []
+    # A table's number, in hex, names its files; the catalog maps it to a name.
+    cmd = ["ogrinfo", "-json", "-features", str(ds), "GDB_SystemCatalog"]
+    catalog = loads(check_output(cmd, text=True))["layers"][0]["features"]
+    names = {f["fid"]: f["properties"]["Name"] for f in catalog}
+    stems = [f.name.removesuffix(".gdbtable.cdf") for f in files]
+    return [names.get(int(stem[1:], 16), stem) for stem in stems]
+
+
 def _get_basic_layer_info(info, layer):
     for lyr in info["layers"]:
         if lyr["name"] == layer:

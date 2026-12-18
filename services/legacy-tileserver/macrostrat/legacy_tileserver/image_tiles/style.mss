@@ -1,63 +1,7 @@
-.units {
-  line-color: #777;
+/* Moves the edges that clipping to !bbox! cuts out of view, so outlines skip them. */
+Map {
+  buffer-size: 8;
 }
-
-.units[zoom<=3] {
-  line-width: 0.3;
-}
-
-.units[zoom=4] {
-  line-width: 0.4;
-}
-
-.units[zoom=5] {
-  line-width: 0.8;
-}
-
-.units[zoom=6] {
-  line-width: 0.1;
-}
-
-.units[zoom=7] {
-  line-width: 0.2;
-}
-
-.units[zoom=8] {
-  line-width: 0.8;
-}
-
-.units[zoom=9] {
-  line-width: 1;
-}
-
-.units[zoom=10] {
-  line-width: 0.7;
-}
-
-.units[zoom=11] {
-  line-width: 0.85;
-}
-
-.units[zoom=12] {
-  line-width: 2;
-}
-
-.units[zoom=13] {
-  line-width: 2.5;
-}
-
-.units[zoom=14] {
-  line-width: 3.0;
-}
-
-.units[zoom=15] {
-  line-width: 3.5;
-}
-
-.units[zoom=16] {
-  line-width: 4.0;
-}
-
 
 .units[color="null"] {
   polygon-fill: #777777;
@@ -67,13 +11,6 @@
   polygon-fill: #777777;
 }
 
-/* Water polygons are invisible */
-.units[color=""] {
-  polygon-comp-op: src-out;
-  polygon-opacity: 0;
-  line-width: 0;
-}
-
 /* This is new in version 2.0 of the tileserver (2023).
 Instead of using an expensive XML style generation function
 and filtering strategy as in v1, we now use a data-driven style
@@ -81,6 +18,43 @@ for coloring from the database. This decreases startup time and
 average tile response times by a factor of ~10. */
 .units {
   polygon-fill: [color];
+}
+
+/* Closes the seam that antialiasing leaves between neighboring units. */
+.units {
+  seam/line-color: [color];
+  seam/line-width: 0.25;
+  seam/line-join: round;
+}
+
+/* Contacts, from unit edges: many maps have no contact lines. */
+.units {
+  contact/line-color: #444;
+  contact/line-width: 0.25;
+  contact/line-opacity: 0.25;
+  contact/line-join: round;
+}
+
+.units[zoom>=6] {
+  contact/line-opacity: 0.4;
+}
+
+.units[zoom>=8] {
+  contact/line-opacity: 0.6;
+}
+
+.units[zoom>=12] {
+  seam/line-width: 0.4;
+  contact/line-width: 0.4;
+}
+
+/* Water and other uncolored units come last and cut away neighbors' strokes. */
+.units[color=""] {
+  polygon-fill: #000;
+  polygon-comp-op: dst-out;
+  seam/line-color: #000;
+  seam/line-width: 0;
+  contact/line-width: 0;
 }
 
 

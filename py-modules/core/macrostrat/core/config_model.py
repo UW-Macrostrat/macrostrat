@@ -371,6 +371,13 @@ class EnvironmentSettings(BaseModel):
             "skips tile checks without it."
         ),
     )
+    rotate_url: Optional[str] = Field(
+        None,
+        description=(
+            "Public URL of this environment's plate rotation service (Corelle). "
+            "`macrostrat check` skips rotation checks without it."
+        ),
+    )
     backend: BackendType = Field(
         BackendType.Kubernetes,
         description="`kubernetes`, or `docker-compose` for the local stack.",
@@ -442,6 +449,10 @@ class EnvironmentSettings(BaseModel):
     # -- kubernetes -------------------------------------------------------------
     kube_namespace: Optional[str] = Field(
         None, description="Kubernetes namespace. Enables the `kube` commands."
+    )
+    kubectl_command: str = Field(
+        "kubectl",
+        description="Command run as `kubectl`, e.g. a wrapper that reaches the cluster through a VPN.",
     )
 
     # -- CLI behaviour ----------------------------------------------------------

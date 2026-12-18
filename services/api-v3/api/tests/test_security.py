@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx2
 import pytest
 from fastapi import FastAPI, HTTPException
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from jose import jwt
 
@@ -429,7 +430,7 @@ def test_refresh_token_is_not_a_session(sign_in_client):
 
 
 def test_only_sign_in_routes_come_from_the_library():
-    paths = [r.path for r in security.router.routes]
+    paths = [r.path for r in iter_route_contexts(security.router.routes)]
     for path in ("/security/login", "/security/callback", "/security/refresh"):
         assert paths.count(path) == 1
     assert paths.count("/security/me") == 1

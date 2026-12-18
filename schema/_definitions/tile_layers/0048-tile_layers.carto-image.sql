@@ -70,13 +70,13 @@ unit_owned AS MATERIALIZED (
   FROM unit_clipped
   WHERE geom IS NOT NULL AND NOT ST_IsEmpty(geom)
 )
--- Uncolored units are left out, as the `carto.polygons` query always did.
-SELECT u.map_id, l.color::text, u.geom
+-- Uncolored units (water) come last, as '': the style cuts them out of what is drawn.
+SELECT u.map_id, coalesce(l.color, '')::text AS color, u.geom
 FROM unit_owned u
 JOIN maps.map_legend ml ON ml.map_id = u.map_id
 JOIN maps.legend l ON l.legend_id = ml.legend_id
 WHERE u.geom IS NOT NULL AND NOT ST_IsEmpty(u.geom)
-  AND l.color IS NOT NULL AND l.color <> '';
+ORDER BY coalesce(l.color, '') = '';
 $$ LANGUAGE SQL STABLE;
 
 DROP FUNCTION IF EXISTS tile_layers.carto_image_lines(geometry, integer, double precision);
@@ -121,7 +121,13 @@ line_clipped AS MATERIALIZED (
     ON l.source_id = b.content_id
    AND l.scale = CAST(b.content_scale AS maps.map_scale)
    AND ST_Intersects(l.geom, b.geometry)
-  WHERE b.footprint IS NULL OR ST_Contains(b.footprint, ST_PointOnSurface(l.geom))
+  -- Only types the image style draws; contacts and map boundaries are most lines.
+  WHERE l.type IN (
+      'fault', 'normal fault', 'thrust fault', 'strike-slip fault', 'reverse fault',
+      'growth fault', 'fault zone', 'zone', 'fold', 'anticline', 'syncline',
+      'monocline', 'dike', 'sill', 'vein', 'flow', 'moraine', 'esker', 'lineament',
+      'marker bed', 'bed', 'crater', 'impact structure')
+    AND (b.footprint IS NULL OR ST_Contains(b.footprint, ST_PointOnSurface(l.geom)))
 )
 SELECT
   line_id,

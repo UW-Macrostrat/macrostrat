@@ -215,6 +215,7 @@ else:
         Validator("log_modules", cast=list, default=["macrostrat"]),
         Validator("base_url", cast=convert_to_string, default="https://macrostrat.org"),
         Validator("tiles_url", default=None),
+        Validator("rotate_url", default=None),
     )
 
 macrostrat_env = getattr(settings, "env", None) or "default"
@@ -359,19 +360,6 @@ mysql_database = getattr(settings, "mysql_database", None)
 if mysql_database is not None:
     mysql_database: URL = make_url(mysql_database).set(drivername="mysql+pymysql")
     # TODO: handle this more intelligently
-
-
-# Legacy shim: the API and the compose stack read the elevation database from
-# ELEVATION_DATABASE_URL. The top-level `elevation_database` key is honoured as
-# before; failing that, an `elevation` entry in `[<env>.databases]` is exported
-# under the same rule as PG* — a literal exports, a reference does not. Goes
-# away when the compose commands build their own environment (see the
-# Configuration model note).
-elevation_database = getattr(settings, "elevation_database", None)
-if not elevation_database:
-    elevation_database = _ambient_database_url(settings, "elevation")
-if elevation_database:
-    environ["ELEVATION_DATABASE_URL"] = elevation_database
 
 
 environ["PG_DATABASE_CONTAINER"] = getattr(

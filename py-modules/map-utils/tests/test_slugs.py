@@ -1,6 +1,7 @@
 from pytest import mark, raises
 
 from macrostrat.map_utils.slugs import (
+    MAX_TABLE_PREFIX,
     InvalidSlug,
     check_slug,
     slug_forms,
@@ -49,3 +50,17 @@ def test_selectors_try_the_name_as_typed_first():
         "arizona-mine mountain",
     )
     assert slug_forms("ngs-*") == ("ngs-*",)
+
+
+def test_a_long_prefix_is_cut_and_hashed():
+    longest = "a" * MAX_TABLE_PREFIX
+    assert table_prefix(longest) == longest
+    assert len(f"idx_{staging_table(longest, 'polygons')}_geometry") == 63
+
+    slug = "colorado-geological-survey-fort-collins-quadrangle-24k"
+    prefix = table_prefix(slug)
+    # Pinned: a different result would lose track of tables already staged.
+    assert prefix == "colorado_geological_survey_fort_d746f3ba"
+    assert len(prefix) <= MAX_TABLE_PREFIX
+    assert table_prefix(prefix) == prefix
+    assert table_prefix(slug + "-v2") != prefix

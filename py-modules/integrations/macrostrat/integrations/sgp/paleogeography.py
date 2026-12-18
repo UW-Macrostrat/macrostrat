@@ -54,8 +54,9 @@ def compute_paleo_positions(out_file: Path = None, sample: int = None):
     n_total = len(samples["plate_id"].notnull())
     n_done = 0
     n_failed = 0
+    conn = M.engine.connect()
     for i, row in samples.iterrows():
-        res = rotate_point(row)
+        res = rotate_point(conn, row)
         n_done += 1
         if res is None:
             n_failed += 1
@@ -68,6 +69,7 @@ def compute_paleo_positions(out_file: Path = None, sample: int = None):
             f"Processed {n_done} of {n_total} samples ({n_failed} failed)",
             end="\n" if is_last else "\r",
         )
+    conn.close()
 
     # Set types
     samples["paleo_lat"] = samples["paleo_lat"].round(3)
@@ -83,7 +85,7 @@ def compute_paleo_positions(out_file: Path = None, sample: int = None):
     IPython.embed()
 
 
-def rotate_point(row):
+def rotate_point(conn, row):
     from corelle.engine.rotate import Q, cart2sph, get_plate_id, get_rotation, sph2cart
 
     plate_id = row["plate_id"]
@@ -98,7 +100,7 @@ def rotate_point(row):
         return
 
     point = (row["geom"].x, row["geom"].y)
-    q = get_rotation(model, plate_id, age, safe=False)
+    q = get_rotation(conn, model, plate_id, age, safe=False)
     if q is None:
         return
     if q.w == 1:

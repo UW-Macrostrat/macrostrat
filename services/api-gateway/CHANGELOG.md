@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-14
+
+- Removed `tiles.vcl` and `GATEWAY_VCL`: every environment caches tiles in the gateway's own Varnish
+- `MACROSTRAT_TILESERVER_LEGACY_HOST` no longer defaults to `MACROSTRAT_TILESERVER_HOST`
+
 ## [1.2.0] - 2026-12-09
 
 - One cache for `/api` and the tile host, with separate `tiles` and `api` storages (`VARNISH_TILE_SIZE`)

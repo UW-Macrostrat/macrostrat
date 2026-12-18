@@ -231,11 +231,35 @@ WHERE prev_time IS NULL
 -- tileserver-stats.legacy.sql).
 CREATE SCHEMA IF NOT EXISTS tileserver_stats;
 
+-- Columns are listed because tables differ in column order between databases, and
+-- `SELECT *` would make every schema plan recreate the view.
 CREATE OR REPLACE VIEW tileserver_stats.day_index AS
-  SELECT * FROM usage_stats.tileserver_day_index;
+SELECT
+  layer,
+  ext,
+  referrer,
+  app,
+  app_version,
+  date,
+  num_requests,
+  new_system,
+  is_bot,
+  x_cache,
+  x_tile_cache
+FROM usage_stats.tileserver_day_index;
 
 CREATE OR REPLACE VIEW tileserver_stats.location_index AS
-  SELECT * FROM usage_stats.tileserver_location_index;
+SELECT
+  layer,
+  ext,
+  x,
+  y,
+  z,
+  orig_z,
+  num_requests,
+  new_system,
+  is_bot
+FROM usage_stats.tileserver_location_index;
 
 /** PRIVILEGES */
 

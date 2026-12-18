@@ -59,3 +59,9 @@ def test_compilation_queries_pass_the_band_zoom():
     assert "tile_layers.carto_image_units(!bbox!, 6, !pixel_width!)" in polygons
     assert "tile_layers.carto_image_lines(!bbox!, 6, !pixel_width!)" in lines
     assert "carto." not in polygons.replace("carto_image", "")
+
+
+def test_legacy_lines_are_limited_to_drawn_types():
+    lines = create_line_query("medium", 6, from_compilation=False)
+    assert "ml.type_legacy IN ('fault'," in lines
+    assert "'contact'" not in lines

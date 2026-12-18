@@ -2,8 +2,10 @@ from os import environ
 
 from typer import Context, Typer
 
+from macrostrat.app_frame.environments import AccessScope
+from macrostrat.core.safety import writes
+
 from ...database import get_db
-from .corelle import build_carto_plate_index, create_corelle_fixtures
 
 
 class SubsystemLoadError(Exception):
@@ -19,7 +21,7 @@ def _corelle_url(app) -> str:
     )
 
 
-def build_paleogeography_subsystem(app, db_subsystem):
+def build_paleogeography_subsystem(app):
     from importlib.util import find_spec
 
     from macrostrat.core.connections import DatabaseRole
@@ -71,17 +73,12 @@ def build_paleogeography_subsystem(app, db_subsystem):
         db = get_db()
         build_carto_plate_index(db)
 
-    def update_corelle(db):
-        environ["CORELLE_DB"] = _corelle_url(app)
-        from corelle.engine.database import initialize
+    @paleo_app.command(name="load-columns")
+    @writes(AccessScope.Data, action="Corelle column load")
+    def _load_columns():
+        """Load active Macrostrat columns as Corelle's `macrostrat_columns` features"""
+        from .corelle import load_macrostrat_columns
 
-        print("Creating models for [bold cyan]corelle[/] subsystem")
-        initialize(drop=False)
-        create_corelle_fixtures(db)
-
-    db_subsystem.register_schema_part(
-        name="corelle",
-        callback=update_corelle,
-    )
+        load_macrostrat_columns(get_db())
 
     return paleo_app

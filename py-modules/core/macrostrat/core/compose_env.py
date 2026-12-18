@@ -1,7 +1,7 @@
 """Command-time environment for the local docker-compose stack.
 
-The compose file interpolates ``POSTGRES_*``, ``SECRET_KEY``, ``STORAGE_*`` and
-``ELEVATION_DATABASE_URL`` from the process environment, and the database
+The compose file interpolates ``POSTGRES_*``, ``SECRET_KEY`` and ``STORAGE_*``
+from the process environment, and the database
 container initialises its password from ``POSTGRES_PASSWORD``. Those values
 have to be plaintext when ``docker compose`` runs. A literal config exports
 them at import; a vaulted one deliberately does not (see
@@ -87,19 +87,6 @@ def export_compose_environment(settings, env: Optional[Dict[str, str]] = None):
             return True
 
         attempt("the database login", database)
-
-    if "ELEVATION_DATABASE_URL" not in env:
-
-        def elevation():
-            conn = settings.database_connection("elevation")
-            if conn is None:
-                return False
-            env["ELEVATION_DATABASE_URL"] = exported_database_url(
-                conn, DatabaseRole.Writer
-            )
-            return True
-
-        attempt("ELEVATION_DATABASE_URL", elevation)
 
     if "SECRET_KEY" not in env:
 

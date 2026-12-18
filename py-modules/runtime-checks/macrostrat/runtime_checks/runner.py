@@ -17,6 +17,7 @@ SERVICE_HOSTS = {
     "api-v3": "base_url",
     "postgrest": "base_url",
     "tiles": "tiles_url",
+    "rotate": "rotate_url",
     "local": None,
 }
 

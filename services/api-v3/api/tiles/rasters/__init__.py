@@ -19,7 +19,8 @@ from dataclasses import dataclass
 from os import environ
 from typing import Callable, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query
+from fastapi.routing import APIRoute
 from typing_extensions import Annotated
 
 from macrostrat.utils import get_logger
@@ -42,9 +43,83 @@ NAMED_LAYER_PREFIX = RASTER_PREFIX + "/layer/{layer}"
 # a delegated token scoped `rasters:<layer>` reads that layer alone.
 NAMED_LAYER_SCOPE = "tiles:map"
 
+# Layers whose tiles are 404s where every raster is past its native zoom, so the
+# map magnifies the parent it holds. Continuous data only: magnifying blends
+# a categorical layer's classes. Coastal tiles still read the overscaled sea.
+MAGNIFIED_BY_CLIENT = {"global-topography"}
+
 # One indexed raster by id, in a layer or not: how a raster waiting in the inbox
 # is looked at before it is placed. `raster` is likewise not a configured slug.
 SINGLE_RASTER_PREFIX = RASTER_PREFIX + "/raster/{raster_id}"
+
+
+class _AssetCountRoute(APIRoute):
+    """Replaces titiler's `X-Assets` file list with `X-Asset-Count`.
+
+    The count is what a tile cost to assemble; the list is at `…/assets`.
+    """
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def route(request):
+            response = await handler(request)
+            assets = response.headers.get("x-assets")
+            if assets is not None:
+                del response.headers["x-assets"]
+                response.headers["X-Asset-Count"] = str(len(assets.split(",")))
+            return response
+
+        return route
+
+
+def _asset_count_router() -> APIRouter:
+    return APIRouter(route_class=_AssetCountRoute)
+
+
+def _limit_to_advertised_zooms(factory, index, magnified_by_client=False):
+    """Render tiles only within the zoom range TileJSON and WMTS advertise.
+
+    Below it a multi-file layer opens ~4× the files per level (COP30: 120 at
+    z5, which fails); a 404 says so instead of an expensive or empty tile.
+
+    Returns a backend that magnifies server-side, for contours: a vector
+    tile that 404s is drawn empty rather than magnified.
+    """
+    from functools import partial
+
+    from macrostrat.raster_layers.backend import PGRasterMosaic
+
+    class ZoomLimitedMosaic(PGRasterMosaic):
+        def tile(self, x, y, z, *args, **kwargs):
+            if not self.minzoom <= z <= self.maxzoom:
+                raise HTTPException(
+                    status_code=404,
+                    detail=(
+                        f"Zoom {z} is outside this layer's tiles "
+                        f"(z{self.minzoom}–{self.maxzoom}, as its TileJSON says)"
+                    ),
+                )
+            return super().tile(x, y, z, *args, **kwargs)
+
+    class NativeTileMosaic(ZoomLimitedMosaic):
+        def assets_for_tile(self, x, y, z, **kwargs):
+            hrefs = super().assets_for_tile(x, y, z, **kwargs)
+            assets = self.resolved_assets
+            if assets and all(asset.overscaled for asset in assets):
+                raise HTTPException(
+                    status_code=404,
+                    detail="Every raster here is past its own resolution",
+                )
+            return hrefs
+
+    backend = ZoomLimitedMosaic
+    if magnified_by_client:
+        backend = NativeTileMosaic
+    options = dict(index=index, **factory.backend_options)
+    # titiler looks `backend` up per request, so replacing it here takes effect.
+    factory.backend = partial(backend, **options)
+    return partial(ZoomLimitedMosaic, **options)
 
 
 def raster_layer_configs():
@@ -56,30 +131,23 @@ def raster_layer_configs():
     """
     from macrostrat.raster_layers import RasterLayerConfig
 
-    from ..elevation import ELEVATION_LAYERS, supports_elevation
+    from ..elevation import ELEVATION_LAYERS, ZOOM_TOLERANCE
 
-    configs = []
-
-    if supports_elevation():
-        # Global elevation and bathymetry, as a mosaic: SRTM GL1 over SRTM15+
-        # (see `..elevation` for the layers and the pipeline that registers
-        # them). Continuous int16 / float32 data, so the opposite defaults to
-        # a categorical layer — bilinear, no class machinery — and scale-aware, so a
-        # coarse request is read from the coarse product rather than opening
-        # every fine tile it touches. The elevation *service* (`/elevation`)
-        # is separate; this is the raster view of the same layers.
-        configs.append(
-            RasterLayerConfig(
-                slug="elevation",
-                layers=list(ELEVATION_LAYERS),
-                title="Global elevation and bathymetry",
-                resampling="bilinear",
-                class_filtering=False,
-                backend_options={"scale_aware": True},
-            )
-        )
-
-    return configs
+    # Continuous 1° products; their tiles stop at the advertised minzoom (8).
+    one_degree = dict(resampling="bilinear", class_filtering=False)
+    return [
+        RasterLayerConfig(slug="cop30", title="Copernicus GLO-30", **one_degree),
+        RasterLayerConfig(slug="srtm-gl1", title="SRTM GL1", **one_degree),
+        # The surface routes' layers as one picture. Native reads only: the
+        # composite advertises GEBCO's z0, where COP30 would open thousands of files.
+        RasterLayerConfig(
+            slug="global-topography",
+            layers=ELEVATION_LAYERS,
+            title="Global topography",
+            backend_options=dict(zoom_tolerance=ZOOM_TOLERANCE),
+            **one_degree,
+        ),
+    ]
 
 
 # Kept as a module-level name for discoverability; built lazily because the
@@ -195,6 +263,10 @@ def _layer_router(config, index, prefix: str):
 
     from macrostrat.raster_layers import RasterMosaicFactory, fixed_layers
 
+    from .contours import add_contour_route
+    from .summary import add_summary_route
+    from .tile_info import add_tile_info_route
+
     overrides = {}
     if config.class_filtering:
         # Our dependency covers both `?classes=` and the generic `?algorithm=`,
@@ -210,11 +282,18 @@ def _layer_router(config, index, prefix: str):
         use_index_colormap=config.use_index_colormap,
         backend_options=config.backend_options,
         optional_headers=config.optional_headers,
+        router=_asset_count_router(),
         router_prefix=prefix,
         supported_tms=_supported_tms(),
         extensions=[wmtsExtension(get_renders=_class_renders(index))],
         **overrides,
     )
+    magnifying = _limit_to_advertised_zooms(
+        factory, index, config.slug in MAGNIFIED_BY_CLIENT
+    )
+    add_tile_info_route(factory, index)
+    add_summary_route(factory, index)
+    add_contour_route(factory, source=magnifying)
     return factory.router
 
 
@@ -232,20 +311,34 @@ def _named_layer_router(index, prefix: str):
     because it is the only resampling that is safe without knowing whether the
     layer is categorical; `?resampling=` overrides it.
     """
+    from titiler.core.resources.enums import OptionalHeader
     from titiler.mosaic.extensions.wmts import wmtsExtension
 
     from macrostrat.raster_layers import RasterMosaicFactory
+
+    from .contours import add_contour_route
+    from .dataset import add_dataset_route
+    from .summary import add_summary_route
+    from .tile_info import add_tile_info_route
 
     factory = RasterMosaicFactory(
         index=index,
         path_dependency=_named_layer,
         dataset_dependency=_dataset_params("nearest"),
+        # Becomes `X-Asset-Count`: see `_AssetCountRoute`.
+        optional_headers=[OptionalHeader.x_assets],
+        router=_asset_count_router(),
         router_prefix=prefix,
         supported_tms=_supported_tms(),
         class_filtering=False,
         process_dependency=_class_filter_dependency(),
         extensions=[wmtsExtension(get_renders=_class_renders(index))],
     )
+    _limit_to_advertised_zooms(factory, index)
+    add_tile_info_route(factory, index)
+    add_summary_route(factory, index)
+    add_dataset_route(factory, index)
+    add_contour_route(factory)
     return factory.router
 
 
@@ -319,7 +412,10 @@ def register_raster_routes(app: FastAPI, database_url: Optional[str] = None) -> 
     """Mount raster layers under `/rasters`. Returns whether they were mounted."""
     try:
         from macrostrat.raster_index import RasterIndex
-        from macrostrat.raster_layers import install_exception_handlers
+        from macrostrat.raster_layers import (
+            install_exception_handlers,
+            install_tile_scale_suffix,
+        )
     except ImportError as err:
         log.warning("Raster layers are not available: %s", err)
         return False
@@ -336,10 +432,12 @@ def register_raster_routes(app: FastAPI, database_url: Optional[str] = None) -> 
     configs = raster_layer_configs()
 
     # Mounted per layer rather than through `register_raster_layers`, so the
-    # `?classes=` shorthand can be wired in. The exception handlers are the other
-    # half of what that function does, and they are needed either way: without
-    # them a tile past the edge of coverage is a 5xx.
+    # `?classes=` shorthand can be wired in. The rest of what that function does
+    # is needed either way: without the exception handlers a tile past the edge
+    # of coverage is a 5xx, and without the suffix middleware every `@2x` URL is
+    # a 422 under titiler 2. The middleware is app-wide, so `/cog` keeps `@2x` too.
     install_exception_handlers(app)
+    install_tile_scale_suffix(app)
 
     # Overrides first: Starlette takes the first matching route, so these win
     # over the generic `{layer}` router below for their own slugs.

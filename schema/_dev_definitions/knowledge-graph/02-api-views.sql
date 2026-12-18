@@ -259,6 +259,67 @@ SELECT st.preprocessor_id,
 FROM (macrostrat_kg.source_text st
   JOIN stats s ON ((s.source_text_id = st.id)));
 
+-- Map legend text with candidate terms; the input of the extraction pipeline
+-- in UW-Macrostrat/llm-kg-generator.
+CREATE VIEW macrostrat_api.kg_map_source_text AS
+WITH terms AS (
+  SELECT id,
+    entity_id,
+    entity_type,
+    name,
+    btrim(regexp_replace(lower(name), '[^[:alnum:]]+', ' ', 'g')) AS normalized_name
+  FROM macrostrat_kg.macrostrat_terms
+  WHERE entity_type = ANY (ARRAY['liths', 'strat_names', 'intervals'])
+)
+SELECT st.id AS source_text_id,
+  st.map_legend_id,
+  st.paragraph_text,
+  l.comments,
+  l.name AS unit_name,
+  matches.lith_matches,
+  matches.strat_name_matches,
+  matches.interval_matches
+FROM macrostrat_api.kg_source_text st
+JOIN maps.legend l ON l.legend_id = st.map_legend_id
+CROSS JOIN LATERAL (
+  WITH candidates AS (
+    SELECT mt.id,
+      mt.name,
+      mt.entity_type,
+      mt.normalized_name = normalized.normalized_value AS exact_match,
+      jsonb_build_object(
+        'macrostrat_terms_id', mt.id,
+        'entity_id', mt.entity_id,
+        'entity_type', mt.entity_type,
+        'name', mt.name
+      ) AS term
+    FROM (
+      VALUES ('liths', l.lith), ('strat_names', l.strat_name), ('intervals', l.age)
+    ) field(entity_type, source_value)
+    CROSS JOIN LATERAL (
+      SELECT btrim(regexp_replace(lower(COALESCE(field.source_value, '')), '[^[:alnum:]]+', ' ', 'g')) AS normalized_value
+    ) normalized
+    JOIN terms mt
+      ON mt.entity_type = field.entity_type
+     AND mt.normalized_name <> ''
+     AND strpos(' ' || normalized.normalized_value || ' ', ' ' || mt.normalized_name || ' ') > 0
+  )
+  SELECT
+    COALESCE(jsonb_agg(c.term ORDER BY c.name, c.id) FILTER (WHERE c.entity_type = 'liths'), '[]'::jsonb) AS lith_matches,
+    COALESCE(jsonb_agg(c.term ORDER BY c.name, c.id) FILTER (WHERE c.entity_type = 'strat_names'), '[]'::jsonb) AS strat_name_matches,
+    COALESCE(jsonb_agg(c.term ORDER BY c.name, c.id) FILTER (WHERE c.entity_type = 'intervals'), '[]'::jsonb) AS interval_matches
+  FROM candidates c
+  -- An exact interval match rules out the partial ones ("Late Cretaceous" vs "Cretaceous").
+  WHERE c.entity_type <> 'intervals'
+     OR c.exact_match
+     OR NOT EXISTS (
+       SELECT 1
+       FROM candidates exact_interval
+       WHERE exact_interval.entity_type = 'intervals'
+         AND exact_interval.exact_match
+     )
+) matches;
+
 CREATE VIEW macrostrat_api.kg_matches AS
 WITH all_lith_ids AS (
   SELECT (liths.id)::text AS lith_id,
@@ -659,8 +720,17 @@ GROUP BY t.id, t.created, t.last_update, t.paper_id, t.paragraph_text, t.n_runs,
 CREATE VIEW macrostrat_api.kg_macrostrat_terms_descriptions AS
     SELECT * FROM macrostrat_kg.macrostrat_terms_descriptions;
 
+-- Columns are listed because tables differ in column order between databases, and
+-- `SELECT *` would make every schema plan recreate the view.
 CREATE VIEW macrostrat_api.kg_relationship_type AS
-    SELECT * FROM macrostrat_kg.relationship_type;
+SELECT
+  name,
+  description,
+  id,
+  src_entity_type_id,
+  dst_entity_type_id,
+  user_id
+FROM macrostrat_kg.relationship_type;
 
 
 GRANT SELECT ON TABLE macrostrat_api.kg_entities TO web_anon;
@@ -680,6 +750,9 @@ GRANT SELECT ON TABLE macrostrat_api.kg_extraction_feedback_type TO web_anon;
 GRANT SELECT ON TABLE macrostrat_api.kg_source_text TO web_anon;
 GRANT SELECT ON TABLE macrostrat_api.kg_source_text TO web_user;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE macrostrat_api.kg_source_text TO web_admin;
+GRANT SELECT ON TABLE macrostrat_api.kg_map_source_text TO web_anon;
+GRANT SELECT ON TABLE macrostrat_api.kg_map_source_text TO web_user;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE macrostrat_api.kg_map_source_text TO web_admin;
 GRANT SELECT ON TABLE macrostrat_api.kg_matches TO web_anon;
 GRANT SELECT ON TABLE macrostrat_api.kg_model TO web_anon;
 GRANT SELECT ON TABLE macrostrat_api.kg_model TO web_user;
