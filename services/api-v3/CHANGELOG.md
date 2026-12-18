@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-17
+
+- `/rotate` gives plate rotations, with the routes and response shapes of `rotate.macrostrat.org/api`
+- Update `sqlparse` to 0.6, which fixes several denial-of-service vulnerabilities
+- `/rasters/layer/{layer}/dataset` gives a raster layer's value range, its dataset and that dataset's layers in order
+
 ## [3.4.0] - 2026-12-09
 
 - Absolute URLs, such as TileJSON's tile templates, carry the public prefix the gateway names in `X-Forwarded-Prefix`, so `/api/v3/…/tilejson.json` points at `/api/v3/…` tiles
