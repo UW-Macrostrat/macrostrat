@@ -29,7 +29,12 @@ from ..database import get_database
 from ..errors import IngestError
 from ..package.load import ConflictAction
 from ..utils.ingestion_utils import map_t_b_standard
-from .geodatabase import apply_domains_to_fields, get_layer_info, get_layer_names
+from .geodatabase import (
+    apply_domains_to_fields,
+    get_compressed_layers,
+    get_layer_info,
+    get_layer_names,
+)
 
 console = Console()
 
@@ -418,6 +423,9 @@ def ingest_map(
             f" (got {pipeline!r})"
         )
 
+    for file in files:
+        check_readable_layers(file)
+
     db = get_database()
 
     console.print("[bold]Ingesting map data for source [bold blue]" + slug)
@@ -674,6 +682,17 @@ def _map_packages(slug: str, files: List[Path]):
 
 def create_dataframe_for_layer(file: Path, layer: str) -> G.GeoDataFrame:
     return G.read_file(file, layer=layer)
+
+
+def check_readable_layers(file: Path):
+    """Stop on a geodatabase whose layers GDAL would silently leave out."""
+    if compressed := get_compressed_layers(file):
+        raise IngestError(
+            f"{file} stores {len(compressed)} layer(s) in Esri's Compressed Data "
+            f"Format, which GDAL cannot read: {', '.join(compressed)}. "
+            "Uncompress the geodatabase in ArcGIS, or ingest another format of "
+            "the release."
+        )
 
 
 def get_dataframes(files) -> Iterable[Tuple[str, G.GeoDataFrame]]:
