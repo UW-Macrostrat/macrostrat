@@ -5,6 +5,9 @@ through the postgrest api.
 
 Below are a multitude of views that are made from the  macrostrat data schema.
 Many are direct copies, however some are more customized data views for the frontend.
+
+Some list their columns because the table's column order differs between databases:
+`SELECT *` would follow that order, and every schema plan would recreate the view.
 */
 
 CREATE SCHEMA IF NOT EXISTS macrostrat_api;
@@ -38,10 +41,34 @@ CREATE OR REPLACE VIEW macrostrat_api.refs AS
 SELECT * FROM macrostrat.refs;
 
 CREATE OR REPLACE VIEW macrostrat_api.units AS
-SELECT * FROM macrostrat.units;
+SELECT
+  id,
+  strat_name,
+  color,
+  outcrop,
+  fo,
+  lo,
+  fo_h,
+  lo_h,
+  position_bottom,
+  position_top,
+  max_thick,
+  min_thick,
+  section_id,
+  col_id,
+  date_mod,
+  orig_id
+FROM macrostrat.units;
 
 CREATE OR REPLACE VIEW macrostrat_api.col_refs AS
-SELECT * FROM macrostrat.col_refs;
+SELECT
+  id,
+  col_id,
+  ref_id,
+  ref_type,
+  locator,
+  locator_url
+FROM macrostrat.col_refs;
 
 CREATE OR REPLACE VIEW macrostrat_api.unit_environs AS
 SELECT * FROM macrostrat.unit_environs;
@@ -50,10 +77,28 @@ CREATE OR REPLACE VIEW macrostrat_api.unit_liths AS
 SELECT * FROM macrostrat.unit_liths;
 
 CREATE OR REPLACE VIEW macrostrat_api.sections AS
-SELECT * FROM macrostrat.sections;
+SELECT
+  id,
+  col_id,
+  fo,
+  lo,
+  fo_h,
+  lo_h,
+  orig_id
+FROM macrostrat.sections;
 
 CREATE OR REPLACE VIEW macrostrat_api.strat_names AS
-SELECT * FROM macrostrat.strat_names;
+SELECT
+  id,
+  concept_id,
+  strat_name,
+  rank,
+  ref_id,
+  places,
+  old_id,
+  old_strat_name_id,
+  orig_id
+FROM macrostrat.strat_names;
 
 CREATE OR REPLACE VIEW macrostrat_api.unit_strat_names AS
 SELECT * FROM macrostrat.unit_strat_names;

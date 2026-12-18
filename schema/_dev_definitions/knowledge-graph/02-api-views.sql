@@ -720,8 +720,17 @@ GROUP BY t.id, t.created, t.last_update, t.paper_id, t.paragraph_text, t.n_runs,
 CREATE VIEW macrostrat_api.kg_macrostrat_terms_descriptions AS
     SELECT * FROM macrostrat_kg.macrostrat_terms_descriptions;
 
+-- Columns are listed because tables differ in column order between databases, and
+-- `SELECT *` would make every schema plan recreate the view.
 CREATE VIEW macrostrat_api.kg_relationship_type AS
-    SELECT * FROM macrostrat_kg.relationship_type;
+SELECT
+  name,
+  description,
+  id,
+  src_entity_type_id,
+  dst_entity_type_id,
+  user_id
+FROM macrostrat_kg.relationship_type;
 
 
 GRANT SELECT ON TABLE macrostrat_api.kg_entities TO web_anon;

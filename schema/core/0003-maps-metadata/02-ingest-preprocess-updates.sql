@@ -7,11 +7,24 @@ GRANT SELECT ON maps_metadata.ingest_process TO web_user;
 GRANT UPDATE ON maps_metadata.ingest_process TO web_admin;
 
 -- removed duplicate map_ingest_metadata
+-- Columns are listed because tables differ in column order between databases, and
+-- `SELECT *` would make every schema plan recreate the view.
 CREATE OR REPLACE VIEW macrostrat_api.map_ingest AS
-SELECT * FROM maps_metadata.ingest_process;
+SELECT
+  source_id,
+  state,
+  comments,
+  created_on,
+  completed_on,
+  polygon_state,
+  line_state,
+  point_state,
+  ingest_pipeline,
+  ingested_by
+FROM maps_metadata.ingest_process;
 
 create or replace view macrostrat_api.map_ingest_tags as
-    select * from maps_metadata.ingest_process_tag;
+    select source_id, tag from maps_metadata.ingest_process_tag;
 
 create or replace view macrostrat_api.maps_sources AS
   select source_id,
