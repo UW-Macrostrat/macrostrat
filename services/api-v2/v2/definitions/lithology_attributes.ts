@@ -17,7 +17,7 @@ module.exports = function (req, res, next, cb) {
     params = {};
 
   if (req.query.att_type) {
-    sql += " WHERE att_type = :att_type";
+    sql += " WHERE att_type::text = :att_type";
     params["att_type"] = req.query.att_type;
   } else if (req.query.lith_att) {
     sql += " WHERE lith_att = :lith_att";
@@ -37,7 +37,7 @@ module.exports = function (req, res, next, cb) {
     /*TODO Update t_units data type from str to bigint*/
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

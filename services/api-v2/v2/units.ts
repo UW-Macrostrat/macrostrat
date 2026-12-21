@@ -1,7 +1,5 @@
 var api = require("./api"),
   async = require("async"),
-  dbgeo = require("dbgeo"),
-  gp = require("geojson-precision"),
   larkin = require("./larkin");
 
 import defs from "./defs";
@@ -35,6 +33,7 @@ export async function handleUnitsRoute(req, res, next) {
           : "json",
         bare: !!api.acceptedFormats.bare[req.query.format],
         refs: req.query.response === "long" ? "refs" : false,
+        warnings: larkin.unknownParameterWarnings(req, "/units"),
       },
       {
         data: result,
@@ -42,7 +41,7 @@ export async function handleUnitsRoute(req, res, next) {
     );
   } catch (error) {
     larkin.trace(error);
-    return larkin.error(req, res, next, error.message, 500);
+    return larkin.error(req, res, next, error);
   }
 }
 
@@ -91,11 +90,11 @@ export function getColumnFilters(
 
   //only include ANY(macrostrat.core_project_ids()) filter when both col_id and project_id parameters are provided
   const [projectFilters, projectParams] = buildProjectsFilter(
-      req,
-      "cols.project_id",
+    req,
+    "cols.project_id",
   );
   whereClauses.push(...projectFilters);
-  params = {...params, ...projectParams};
+  params = { ...params, ...projectParams };
 
   let adjacentsColumnName: string;
   switch (spatialTable) {
@@ -239,7 +238,12 @@ async function determineAgeRange(req) {
     });
 
     if (result.rowCount == 0) {
-      throw new Error("No results found");
+      // No such interval: an age range no unit falls in, as for an unknown int_id
+      return {
+        interval_name: "none",
+        age_bottom: 0,
+        age_top: 9999999,
+      };
     }
 
     return {
@@ -295,7 +299,13 @@ async function determineAgeRange(req) {
     );
 
     if (result.rows.length === 0) {
-      throw new Error("No results found");
+      // No such name: match no units, as for an unknown strat_name_concept_id
+      return {
+        interval_name: "none",
+        age_bottom: 99999,
+        age_top: 0,
+        strat_ids: [null],
+      };
     }
 
     return {
@@ -363,7 +373,9 @@ function checkParamValidity(req) {
   }
 
   if (!hasValidParam) {
-    throw new Error("No valid parameters provided");
+    throw Object.assign(new Error("No valid parameters provided"), {
+      status: 400,
+    });
   }
 }
 
@@ -391,15 +403,15 @@ async function buildAndExecuteMainQuery(req, internal = false) {
       params.lith = larkin.parseMultipleStrings(req.query.lith);
     }
     if (req.query.lith_class) {
-      lithClauses.push("lith_class = ANY(:lith_class)");
+      lithClauses.push("lith_class::text = ANY(:lith_class)");
       params.lith_class = larkin.parseMultipleStrings(req.query.lith_class);
     }
     if (req.query.lith_type) {
-      lithClauses.push("lith_type = ANY(:lith_type)");
+      lithClauses.push("lith_type::text = ANY(:lith_type)");
       params.lith_type = larkin.parseMultipleStrings(req.query.lith_type);
     }
     if (req.query.lith_group) {
-      lithClauses.push("lith_group = ANY(:lith_group)");
+      lithClauses.push("lith_group::text = ANY(:lith_group)");
       params.lith_group = larkin.parseMultipleStrings(req.query.lith_group);
     }
     if (req.query.lith_id) {
@@ -425,7 +437,7 @@ async function buildAndExecuteMainQuery(req, internal = false) {
       lithAttField = "lith_atts.lith_att";
       paramValue = larkin.parseMultipleStrings(req.query.lith_att);
     } else if (req.query.lith_att_type) {
-      lithAttField = "lith_atts.att_type";
+      lithAttField = "lith_atts.att_type::text";
       paramValue = larkin.parseMultipleStrings(req.query.lith_att_type);
     }
 
@@ -486,13 +498,13 @@ async function buildAndExecuteMainQuery(req, internal = false) {
       params.environ = larkin.parseMultipleStrings(req.query.environ);
     }
     if (req.query.environ_class) {
-      environClauses.push("environ_class = ANY(:environ_class)");
+      environClauses.push("environ_class::text = ANY(:environ_class)");
       params.environ_class = larkin.parseMultipleStrings(
         req.query.environ_class,
       );
     }
     if (req.query.environ_type) {
-      environClauses.push("environ_type = ANY(:environ_type)");
+      environClauses.push("environ_type::text = ANY(:environ_type)");
       params.environ_type = larkin.parseMultipleStrings(req.query.environ_type);
     }
     if (req.query.environ_id) {
@@ -523,10 +535,10 @@ async function buildAndExecuteMainQuery(req, internal = false) {
       econField = "econs.econ";
       paramValue = larkin.parseMultipleStrings(req.query.econ);
     } else if (req.query.econ_type) {
-      econField = "econs.econ_type";
+      econField = "econs.econ_type::text";
       paramValue = larkin.parseMultipleStrings(req.query.econ_type);
     } else if (req.query.econ_class) {
-      econField = "econs.econ_class";
+      econField = "econs.econ_class::text";
       paramValue = larkin.parseMultipleStrings(req.query.econ_class);
     }
 
@@ -548,7 +560,7 @@ async function buildAndExecuteMainQuery(req, internal = false) {
 
   // Column type filter
   if (req.query.col_type) {
-    whereClauses.push("cols.col_type = ANY(:col_type)");
+    whereClauses.push("cols.col_type::text = ANY(:col_type)");
     params.col_type = larkin.parseMultipleStrings(req.query.col_type);
   }
 
@@ -701,7 +713,7 @@ async function buildAndExecuteMainQuery(req, internal = false) {
           : ["clng", "clat"];
 
     return new Promise((resolve, reject) => {
-      dbgeo.parse(
+      larkin.geoParse(
         result.rows,
         {
           geometryType: "ll",
@@ -712,9 +724,6 @@ async function buildAndExecuteMainQuery(req, internal = false) {
           if (error) {
             reject(new Error("An error was incurred during conversion"));
           } else {
-            if (larkin.getOutputFormat(req.query.format) === "geojson") {
-              output = gp(output, 4);
-            }
             resolve(output);
           }
         },

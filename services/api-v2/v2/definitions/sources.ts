@@ -1,7 +1,5 @@
 var api = require("../api"),
-  larkin = require("../larkin"),
-  dbgeo = require("dbgeo"),
-  gp = require("geojson-precision");
+  larkin = require("../larkin");
 
 module.exports = function (req, res, next, cb) {
   if (Object.keys(req.query).length < 1) {
@@ -94,11 +92,10 @@ module.exports = function (req, res, next, cb) {
       }
     } else {
       if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
-        dbgeo.parse(
+        larkin.geoParse(
           result.rows,
           {
             outputFormat: larkin.getOutputFormat(req.query.format),
-            precision: 5,
           },
           function (error, geojson) {
             if (error) {

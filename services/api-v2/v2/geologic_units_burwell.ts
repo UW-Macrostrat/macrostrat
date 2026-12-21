@@ -1,7 +1,5 @@
 var api = require("./api"),
   async = require("async"),
-  dbgeo = require("dbgeo"),
-  gp = require("geojson-precision"),
   larkin = require("./larkin");
 
 /* One query over the flat tables for every requested scale: a UNION of the
@@ -214,7 +212,7 @@ module.exports = function (req, res, next, cb) {
             larkin.error(req, res, next, error);
           } else {
             if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
-              dbgeo.parse(
+              larkin.geoParse(
                 result.rows,
                 {
                   geometryType: "geojson",
@@ -226,11 +224,6 @@ module.exports = function (req, res, next, cb) {
                     if (cb) return cb(error);
                     larkin.error(req, res, next, error);
                   } else {
-                    if (
-                      larkin.getOutputFormat(req.query.format) === "geojson"
-                    ) {
-                      result = gp(result, 5);
-                    }
                     if (cb) return cb(null, result);
                     larkin.sendData(
                       req,

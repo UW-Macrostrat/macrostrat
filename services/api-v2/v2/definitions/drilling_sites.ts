@@ -1,6 +1,5 @@
 var api = require("../api");
 var larkin = require("../larkin");
-var dbgeo = require("dbgeo");
 
 module.exports = function (req, res, next, cb) {
   if (Object.keys(req.query).length < 1) {
@@ -72,7 +71,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, result) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }
@@ -82,13 +81,12 @@ module.exports = function (req, res, next, cb) {
     if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
       //there is an error here we need to figure out
       larkin.trace("printing results before geoparse", result);
-      dbgeo.parse(
+      larkin.geoParse(
         result.rows,
         {
           geometryType: "ll",
           geometryColumn: ["lng", "lat"],
           outputFormat: larkin.getOutputFormat(req.query.format),
-          precision: 6,
         },
         (error, geoResult) => {
           if (error) {

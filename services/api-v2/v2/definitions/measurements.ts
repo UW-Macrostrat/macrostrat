@@ -20,10 +20,10 @@ FROM macrostrat.measurements
   if (req.query.all) {
     // do nothing
   } else if (req.query.measurement_class) {
-    sql += " WHERE measurement_class = :measurement_class";
+    sql += " WHERE measurement_class::text = :measurement_class";
     params["measurement_class"] = req.query.measurement_class;
   } else if (req.query.measurement_type) {
-    sql += " WHERE measurement_type = :measurement_type";
+    sql += " WHERE measurement_type::text = :measurement_type";
     params["measurement_type"] = req.query.measurement_type;
   } else if (req.query.measurement) {
     sql += " WHERE measurement = :measurement";
@@ -41,7 +41,7 @@ FROM macrostrat.measurements
 
   larkin.queryPg("burwell", sql, params, function (error, data) {
     if (error) {
-      if (error) {
+      if (cb) {
         return cb(error);
       } else {
         return larkin.error(req, res, next, error);

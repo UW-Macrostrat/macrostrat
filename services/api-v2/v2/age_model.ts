@@ -1,5 +1,4 @@
 var api = require("./api");
-var dbgeo = require("dbgeo");
 var larkin = require("./larkin");
 
 // need to fix bug to allow both col_id and measurement type parameters at same time
@@ -83,7 +82,7 @@ module.exports = function (req, res, next) {
       larkin.error(req, res, next, error);
     } else {
       if (geo) {
-        dbgeo.parse(
+        larkin.geoParse(
           response,
           {
             outputFormat: larkin.getOutputFormat(req.query.format),

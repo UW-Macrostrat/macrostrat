@@ -9,11 +9,11 @@ module.exports = function (req, res, next, cb) {
   //TODO need to figure out how to implement the alice db connection in larkin or
   //merge the alice db into macrostrat.
   var sql = "SELECT plateid AS plate_id, names AS name FROM public.name_lookup",
-    params = [];
+    params = {};
 
   if (req.query.plate_id) {
     sql += " WHERE plateid = ANY(:plate_id)";
-    params.push(larkin.parseMultipleIds(req.query.plate_id));
+    params["plate_id"] = larkin.parseMultipleIds(req.query.plate_id);
   }
 
   if ("sample" in req.query) {

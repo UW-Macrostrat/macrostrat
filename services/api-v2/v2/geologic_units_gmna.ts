@@ -1,8 +1,6 @@
 var api = require("./api"),
   async = require("async"),
   wellknown = require("wellknown"),
-  gp = require("geojson-precision"),
-  dbgeo = require("dbgeo"),
   larkin = require("./larkin");
 
 module.exports = function (req, res, next) {
@@ -97,7 +95,7 @@ module.exports = function (req, res, next) {
         larkin.error(req, res, next, error);
       } else {
         if (geo) {
-          dbgeo.parse(
+          larkin.geoParse(
             result.rows,
             {
               geometryType: "geojson",
@@ -108,9 +106,6 @@ module.exports = function (req, res, next) {
               if (error) {
                 larkin.error(req, res, next, error);
               } else {
-                if (larkin.getOutputFormat(req.query.format) === "geojson") {
-                  result = gp(result, 5);
-                }
                 larkin.sendData(
                   req,
                   res,

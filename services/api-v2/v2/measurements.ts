@@ -1,5 +1,4 @@
 var api = require("./api");
-var dbgeo = require("dbgeo");
 var larkin = require("./larkin");
 
 module.exports = function (req, res, next) {
@@ -71,8 +70,8 @@ module.exports = function (req, res, next) {
 
   var validParams = {
     measurement: "measurements.measurement",
-    measurement_type: "measurements.measurement_type",
-    measurement_class: "measurements.measurement_class",
+    measurement_type: "measurements.measurement_type::text",
+    measurement_class: "measurements.measurement_class::text",
     measurement_id: "measurements.id",
     measure_id: "measures.id",
     measuremeta_id: "measuremeta.id",
@@ -113,12 +112,12 @@ module.exports = function (req, res, next) {
   }
 
   if (req.query.lith_type) {
-    where.push("lith_type = ANY(:lith_type)");
+    where.push("lith_type::text = ANY(:lith_type)");
     params["lith_type"] = larkin.parseMultipleStrings(req.query.lith_type);
   }
 
   if (req.query.lith_class) {
-    where.push("lith_class = ANY(:lith_class)");
+    where.push("lith_class::text = ANY(:lith_class)");
     params["lith_class"] = larkin.parseMultipleStrings(req.query.lith_class);
   }
 
@@ -151,10 +150,10 @@ module.exports = function (req, res, next) {
       measuremeta.lith_id as samp_lith_id,
       sample_descrip as samp_desc,
       measuremeta.age as samp_age,
-      measuremeta.lat as lat,
-      measuremeta.lng as lng,
+      measuremeta.lat::float as lat,
+      measuremeta.lng::float as lng,
       unit_measures.unit_id,
-      rel_position as unit_rel_pos,
+      rel_position::float as unit_rel_pos,
       CASE
       WHEN unit_measures.unit_id IS NOT NULL THEN units_sections.col_id
       ELSE measuremeta_cols.col_id
@@ -176,7 +175,7 @@ module.exports = function (req, res, next) {
   }
 
   if (geo && req.query.response !== "long") {
-    select += ", measuremeta.lat as lat, measuremeta.lng as lng";
+    select += ", measuremeta.lat::float as lat, measuremeta.lng::float as lng";
   }
   if ("show_values" in req.query) {
     select += `,
@@ -243,7 +242,7 @@ module.exports = function (req, res, next) {
       }
 
       if (geo) {
-        dbgeo.parse(
+        larkin.geoParse(
           response.rows,
           {
             outputFormat: larkin.getOutputFormat(req.query.format),

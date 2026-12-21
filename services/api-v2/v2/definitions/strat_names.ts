@@ -84,7 +84,7 @@ module.exports = function (req, res, next, cb) {
     }
 
     if (req.query.rank) {
-      where.push("rank = :rank");
+      where.push("rank::text = :rank");
       params["rank"] = req.query.rank;
     }
 
@@ -152,8 +152,14 @@ module.exports = function (req, res, next, cb) {
       if (cb) {
         cb(error);
       } else {
-          larkin.error(req, res, next, error.message || "Internal server error", 500);
-        }
+        larkin.error(
+          req,
+          res,
+          next,
+          error.message || "Internal server error",
+          500,
+        );
+      }
     } else {
       if (cb) {
         cb(null, response.rows);

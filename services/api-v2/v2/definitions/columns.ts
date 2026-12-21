@@ -1,6 +1,5 @@
 var api = require("../api");
 var larkin = require("../larkin");
-var dbgeo = require("dbgeo");
 
 import { buildProjectsFilter } from "../utils";
 
@@ -54,7 +53,7 @@ module.exports = function (req, res, next, cb) {
   where = where.concat(whereClauses);
   Object.assign(params, projectParams);
 
-  where.push("status_code = ANY(:status_code)");
+  where.push("status_code::text = ANY(:status_code)");
   if (req.query.status_code || req.query.status) {
     // `status` parameter still works but has been superseded by `status_code`
     // multiple status codes can be provided
@@ -78,7 +77,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, result) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }
@@ -92,13 +91,12 @@ module.exports = function (req, res, next, cb) {
 
     // if a geographic format is requested
     if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
-      dbgeo.parse(
+      larkin.geoParse(
         result,
         {
           geometryType: "ll",
           geometryColumn: ["lng", "lat"],
           outputFormat: larkin.getOutputFormat(req.query.format),
-          precision: 6,
         },
         (error, geoResult) => {
           if (error) {

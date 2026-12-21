@@ -1,7 +1,6 @@
 var api = require("../api"),
   async = require("async"),
   wellknown = require("wellknown"),
-  gp = require("geojson-precision"),
   larkin = require("../larkin");
 
 module.exports = function (req, res, next) {
@@ -171,8 +170,10 @@ module.exports = function (req, res, next) {
                   col_name: column.col_name,
                   col_poly:
                     req.query.geo_format === "wkt"
-                      ? wellknown.stringify(gp(JSON.parse(column.col_poly), 3))
-                      : gp(JSON.parse(column.col_poly), 3),
+                      ? wellknown.stringify(
+                          larkin.roundGeometry(JSON.parse(column.col_poly)),
+                        )
+                      : larkin.roundGeometry(JSON.parse(column.col_poly)),
                   units: units,
                 };
 
@@ -288,8 +289,10 @@ module.exports = function (req, res, next) {
                   col_name: column.col_name,
                   col_poly:
                     req.query.geo_format === "wkt"
-                      ? wellknown.stringify(gp(JSON.parse(column.col_poly), 3))
-                      : gp(JSON.parse(column.col_poly), 3),
+                      ? wellknown.stringify(
+                          larkin.roundGeometry(JSON.parse(column.col_poly)),
+                        )
+                      : larkin.roundGeometry(JSON.parse(column.col_poly)),
                   units: units,
                 };
                 callback(null, col);

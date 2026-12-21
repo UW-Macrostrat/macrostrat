@@ -1,7 +1,6 @@
 "use strict";
 const larkin = require("./larkin");
 const api = require("./api");
-const dbgeo = require("dbgeo");
 
 const MAXRESULTS = 5000;
 
@@ -165,11 +164,10 @@ module.exports = (req, res, next, callback) => {
           }
           // if a geographic format is requested
           if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
-            dbgeo.parse(
+            larkin.geoParse(
               result.rows,
               {
                 outputFormat: larkin.getOutputFormat(req.query.format),
-                precision: 6,
               },
               (error, result) => {
                 if (error) {
