@@ -6,7 +6,7 @@ api-v2: minor
 - `/defs/plates?plate_id=` no longer fails with a syntax error (#455)
 - An unknown value for an enum filter (`econ_type`, `environ_type`, `att_type`, `measurement_class`, `lith_class`, `col_type`, …) returns an empty result rather than a database error (#456, #457)
 - `/defs/measurements` and other `/defs` routes no longer crash the process after a database error (#457)
-- `/measurements` GeoJSON coordinates are numbers, not strings (#458)
+- `/measurements` returns `lat`, `lng` and `unit_rel_pos` as numbers, not strings, in every format, so GeoJSON coordinates are valid (#458). Postgres `numeric` columns arrive as strings from node-pg, and are now cast to `float` in SQL as elsewhere in the API
 - An invalid parameter value (e.g. `int_id=Permian`, `col_id=abc`) returns HTTP 400 naming the value that was sent; error messages are strings rather than serialized database errors (#459)
 - An unknown `interval_name` or `strat_name` on `/columns` and `/units` returns an empty result rather than HTTP 500 (#459)
 - `/units` with no recognised parameter returns HTTP 400 rather than 500

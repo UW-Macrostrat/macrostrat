@@ -151,10 +151,10 @@ module.exports = function (req, res, next) {
       measuremeta.lith_id as samp_lith_id,
       sample_descrip as samp_desc,
       measuremeta.age as samp_age,
-      measuremeta.lat as lat,
-      measuremeta.lng as lng,
+      measuremeta.lat::float as lat,
+      measuremeta.lng::float as lng,
       unit_measures.unit_id,
-      rel_position as unit_rel_pos,
+      rel_position::float as unit_rel_pos,
       CASE
       WHEN unit_measures.unit_id IS NOT NULL THEN units_sections.col_id
       ELSE measuremeta_cols.col_id
@@ -176,7 +176,7 @@ module.exports = function (req, res, next) {
   }
 
   if (geo && req.query.response !== "long") {
-    select += ", measuremeta.lat as lat, measuremeta.lng as lng";
+    select += ", measuremeta.lat::float as lat, measuremeta.lng::float as lng";
   }
   if ("show_values" in req.query) {
     select += `,
@@ -243,12 +243,6 @@ module.exports = function (req, res, next) {
       }
 
       if (geo) {
-        // `lat` and `lng` are numeric columns, which pg returns as strings;
-        // GeoJSON positions must be numbers
-        for (const row of response.rows) {
-          row.lat = row.lat == null ? null : parseFloat(row.lat);
-          row.lng = row.lng == null ? null : parseFloat(row.lng);
-        }
         dbgeo.parse(
           response.rows,
           {
