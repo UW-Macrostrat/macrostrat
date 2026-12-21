@@ -54,7 +54,7 @@ module.exports = function (req, res, next, cb) {
   where = where.concat(whereClauses);
   Object.assign(params, projectParams);
 
-  where.push("status_code = ANY(:status_code)");
+  where.push("status_code::text = ANY(:status_code)");
   if (req.query.status_code || req.query.status) {
     // `status` parameter still works but has been superseded by `status_code`
     // multiple status codes can be provided
@@ -78,7 +78,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, result) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

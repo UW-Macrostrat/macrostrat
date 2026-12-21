@@ -18,6 +18,8 @@ export const sharedUnitFilters = {
   lith: "string, specific lithology name (e.g., shale, sandstone)",
   lith_type: "string, groups of lithologies (e.g., carbonate, siliciclastic)",
   lith_class: "string, general lithologies (sedimentary, igneous, metamorphic)",
+  lith_group:
+    "string, groups of lithologies (e.g., unconsolidated, sandstones)",
   lith_att_id:
     "integer, ID of a lithology attribute from /defs/lithology_attributes",
   lith_att:
@@ -43,7 +45,9 @@ export const sharedUnitFilters = {
   adjacents:
     "boolean, if lat/lng or col_id is specified, optionally return all units in columns that touch the polygon containing the supplied lat/lng",
   project_id: "a Macrostrat project ID",
+  col_group_id: "integer, one or more column group IDs",
   status_code: statusCodeExplanation,
+  status: "superseded by status_code, which it is an alias of",
   response: "Any available response_type. Default is short.",
   format: "string, desired output format",
 };
@@ -56,6 +60,9 @@ export default {
     options: {
       parameters: {
         ...sharedUnitFilters,
+        shape:
+          "WKT geometry; with a geographic format, clips each column's footprint to it",
+        sample: "Return a sample of columns",
       },
       response_types: ["short", "long"],
       output_formats: [

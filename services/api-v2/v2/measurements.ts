@@ -71,8 +71,8 @@ module.exports = function (req, res, next) {
 
   var validParams = {
     measurement: "measurements.measurement",
-    measurement_type: "measurements.measurement_type",
-    measurement_class: "measurements.measurement_class",
+    measurement_type: "measurements.measurement_type::text",
+    measurement_class: "measurements.measurement_class::text",
     measurement_id: "measurements.id",
     measure_id: "measures.id",
     measuremeta_id: "measuremeta.id",
@@ -113,12 +113,12 @@ module.exports = function (req, res, next) {
   }
 
   if (req.query.lith_type) {
-    where.push("lith_type = ANY(:lith_type)");
+    where.push("lith_type::text = ANY(:lith_type)");
     params["lith_type"] = larkin.parseMultipleStrings(req.query.lith_type);
   }
 
   if (req.query.lith_class) {
-    where.push("lith_class = ANY(:lith_class)");
+    where.push("lith_class::text = ANY(:lith_class)");
     params["lith_class"] = larkin.parseMultipleStrings(req.query.lith_class);
   }
 
@@ -243,6 +243,12 @@ module.exports = function (req, res, next) {
       }
 
       if (geo) {
+        // `lat` and `lng` are numeric columns, which pg returns as strings;
+        // GeoJSON positions must be numbers
+        for (const row of response.rows) {
+          row.lat = row.lat == null ? null : parseFloat(row.lat);
+          row.lng = row.lng == null ? null : parseFloat(row.lng);
+        }
         dbgeo.parse(
           response.rows,
           {

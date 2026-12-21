@@ -13,12 +13,12 @@ module.exports = function (req, res, next, cb) {
 
   //updated sql variables to named parameters using yesql
   if (req.query.structure_class) {
-    where.push(`structure_class = ANY(:structure_class)`);
+    where.push(`structure_class::text = ANY(:structure_class)`);
     params["structure_class"] = larkin.parseMultipleStrings(
       req.query.structure_class,
     );
   } else if (req.query.structure_type) {
-    where.push(`structure_type = ANY(:structure_type)`);
+    where.push(`structure_type::text = ANY(:structure_type)`);
     params["structure_type"] = larkin.parseMultipleStrings(
       req.query.structure_type,
     );
@@ -51,7 +51,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, data) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

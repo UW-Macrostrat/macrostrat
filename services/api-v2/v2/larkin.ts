@@ -96,14 +96,21 @@ enum APICapability {
       }
     }
 
-
-
     //logs any pool connection problems so pod network issues can be identified
     if (!connectionPoolStore[dbName]) {
-      const pool = new Pool({ ...connectionDetails, connectionTimeoutMillis: 10000 });
-      const timestamp = new Date().toISOString().split("T")[1].replace(/\.\d+Z$/, " UTC");
+      const pool = new Pool({
+        ...connectionDetails,
+        connectionTimeoutMillis: 10000,
+      });
+      const timestamp = new Date()
+        .toISOString()
+        .split("T")[1]
+        .replace(/\.\d+Z$/, " UTC");
       pool.on("error", (err) => {
-        larkin.log("error", `${timestamp} Unexpected error on idle pool client: ${err.message}`);
+        larkin.log(
+          "error",
+          `${timestamp} Unexpected error on idle pool client: ${err.message}`,
+        );
       });
       connectionPoolStore[dbName] = pool;
     }
@@ -143,7 +150,7 @@ enum APICapability {
             done();
             if (err) {
               larkin.log("error", err);
-                callback(err);
+              callback(err);
             } else {
               callback(null, result);
             }
@@ -187,7 +194,32 @@ enum APICapability {
     res.end(data);
   };
 
+  /** Warnings for query parameters the route's definition does not list, and
+   * that it therefore ignores. Not an error, so as not to break clients that
+   * send extra parameters. */
+  larkin.unknownParameterWarnings = function (
+    req,
+    routePath: string,
+  ): string[] {
+    const known = defs[routePath]?.options?.parameters;
+    if (known == null) return [];
+    const unknown = Object.keys(req.query).filter((d) => !(d in known));
+    if (unknown.length === 0) return [];
+    return [
+      `Unknown parameter${unknown.length > 1 ? "s" : ""} ignored: ${unknown.join(", ")}. ` +
+        `See /api/v${api.version}${routePath} for the parameters this route accepts.`,
+    ];
+  };
+
   larkin.sendData = function (req, res, next, options, outgoing) {
+    if (options.warnings?.length) {
+      // Also as a header, for the bare and CSV formats, which have no envelope
+      res.set(
+        "X-Macrostrat-Warning",
+        // A header value must be printable ASCII; parameter names are not
+        options.warnings.join(" ").replace(/[^\x20-\x7e]/g, "?"),
+      );
+    }
     if (!options.format) {
       options.format = api.acceptedFormats.standard[req.query.format]
         ? req.query.format
@@ -236,6 +268,10 @@ enum APICapability {
       responseObject.success["refs"] = outgoing.refs;
     }
 
+    if (options?.warnings?.length) {
+      responseObject.success["warnings"] = options.warnings;
+    }
+
     if ((options && options.compact) || outgoing.data.length <= 5) {
       return res
         .set("Content-type", "application/json; charset=utf-8")
@@ -277,11 +313,30 @@ enum APICapability {
     });
   };
 
-  larkin.error = function (req, res, next, message, code) {
-    const timestamp = new Date().toISOString().split("T")[1].replace(/\.\d+Z$/, " UTC");
-    larkin.log("error", `${timestamp} - ${req.originalUrl ?? req.url} - ${message?.message ?? message}`);
+  /** SQLSTATE class 22 (data exception) means the request supplied a value the
+   * database could not accept, such as a non-integer ID: a client error. */
+  larkin.isInvalidInputError = function (err: any): boolean {
+    return typeof err?.code === "string" && err.code.startsWith("22");
+  };
 
-    const statusCode = code || 500;
+  larkin.error = function (req, res, next, message, code) {
+    const timestamp = new Date()
+      .toISOString()
+      .split("T")[1]
+      .replace(/\.\d+Z$/, " UTC");
+    larkin.log(
+      "error",
+      `${timestamp} - ${req.originalUrl ?? req.url} - ${message?.message ?? message}`,
+    );
+
+    const statusCode =
+      code ||
+      message?.status ||
+      (larkin.isInvalidInputError(message) ? 400 : 500);
+    // Report an error object by its message, not its serialized fields
+    if (message instanceof Error) {
+      message = message.message;
+    }
     var responseMessage = message
       ? message
       : "Something went wrong. Please contact the Macrostrat team.";
@@ -292,11 +347,20 @@ enum APICapability {
         },
       });
     } else {
-      var formatted = (req.baseUrl + req.route.path)
+      var formatted = (req.baseUrl + (req.route?.path ?? ""))
         .replace("/api/v" + api.version, "")
         .replace("/api", "")
         .replace(/\/$/, "")
         .replace("/v" + api.version, "");
+      if (!defs[formatted]?.options) {
+        return res.status(statusCode).json({
+          error: {
+            v: api.version,
+            license: api.license,
+            message: responseMessage,
+          },
+        });
+      }
       this.defineRoute(formatted, function (definition) {
         res.status(statusCode).json({
           error: {
@@ -446,8 +510,11 @@ enum APICapability {
 
   larkin.parseMultipleIds = function (requested_ids) {
     try {
+      // Pass a value that is not a number through unchanged, so the database
+      // rejects it by the value that was sent rather than as "NaN"
       return requested_ids.split(",").map(function (d) {
-        return parseInt(d);
+        const id = parseInt(d);
+        return Number.isNaN(id) ? d : id;
       });
     } catch (e) {
       return requested_ids;
@@ -728,7 +795,9 @@ enum APICapability {
         return;
       } catch (err) {
         if (isMissingSchema(err)) {
-          console.log(`Capability ${capability} not supported: ${describeError(err)}`);
+          console.log(
+            `Capability ${capability} not supported: ${describeError(err)}`,
+          );
           return;
         }
         if (attempt >= PROBE_ATTEMPTS) {

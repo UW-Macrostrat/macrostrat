@@ -24,11 +24,11 @@ module.exports = function (req, res, next, cb) {
   var params = {};
 
   if (req.query.lith_class) {
-    where.push("lith_class = ANY(:lith_class)");
+    where.push("lith_class::text = ANY(:lith_class)");
     params["lith_class"] = larkin.parseMultipleStrings(req.query.lith_class);
   }
   if (req.query.lith_type) {
-    where.push("lith_type = ANY(:lith_type)");
+    where.push("lith_type::text = ANY(:lith_type)");
     params["lith_type"] = larkin.parseMultipleStrings(req.query.lith_type);
   }
   if (req.query.lith) {
@@ -48,7 +48,7 @@ module.exports = function (req, res, next, cb) {
     params["lith"] = req.query.lith_like + "%";
   }
   if (req.query.lith_group) {
-    where.push("lith_group = ANY(:lith_group)");
+    where.push("lith_group::text = ANY(:lith_group)");
     params["lith_group"] = larkin.parseMultipleStrings(req.query.lith_group);
   }
 
@@ -65,7 +65,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, data) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

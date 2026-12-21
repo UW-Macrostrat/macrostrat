@@ -72,7 +72,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, params, function (error, result) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

@@ -21,10 +21,10 @@ module.exports = function (req, res, next, cb) {
   if (req.query.all) {
     // do nothing
   } else if (req.query.environ_class) {
-    sql += "WHERE environ_class = :environ_class";
+    sql += "WHERE environ_class::text = :environ_class";
     environ["environ_class"] = req.query.environ_class;
   } else if (req.query.environ_type) {
-    sql += "WHERE environ_type = :environ_type";
+    sql += "WHERE environ_type::text = :environ_type";
     environ["environ_type"] = req.query.environ_type;
   } else if (req.query.environ) {
     sql += "WHERE environ = :environ";
@@ -42,7 +42,7 @@ module.exports = function (req, res, next, cb) {
   larkin.queryPg("burwell", sql, environ, function (error, data) {
     if (error) {
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }

@@ -28,12 +28,12 @@ FROM macrostrat.refs
     params["doi"] = larkin.parseMultipleStrings(req.query.doi);
     params["doi2"] = larkin.parseMultipleStrings(req.query.doi);
   } else if (req.query.measurement_class) {
-    sql += " WHERE measurement_class = ANY(:measurement_class)";
+    sql += " WHERE measurement_class::text = ANY(:measurement_class)";
     params["measurement_class"] = larkin.parseMultipleStrings(
       req.query.measurement_class,
     );
   } else if (req.query.measurement_type) {
-    sql += " WHERE measurement_type = ANY(:measurement_type)";
+    sql += " WHERE measurement_type::text = ANY(:measurement_type)";
     params["measurement_type"] = larkin.parseMultipleStrings(
       req.query.measurement_type,
     );

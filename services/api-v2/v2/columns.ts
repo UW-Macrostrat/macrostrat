@@ -18,17 +18,18 @@ export async function handleColumnRoute(req, res, next) {
     return larkin.sendData(req, res, next, cfg, { data });
   } catch (error) {
     larkin.trace(error);
-    return larkin.error(req, res, next, error.message);
+    return larkin.error(req, res, next, error);
   }
 }
 
 async function getColumnData(req) {
-  // New: a "fast path" where we can skip units processing if only column IDs are requested
-  //if (isUnitFilteringRequired(req))
+  // A "fast path" skips units processing when neither a unit filter nor the
+  // long response asks for unit data
+  const filterByUnits = hasUnitFilters(req);
 
   let unitGroups = null;
   // Get units data grouped by col_id
-  if (isUnitFilteringRequired(req)) {
+  if (filterByUnits || req.query.response === "long") {
     const unitsResult = (await getUnitsData(req)) ?? [];
 
     // Group and process units data
@@ -37,10 +38,13 @@ async function getColumnData(req) {
   }
 
   // Query columns data
-  const columnData = await queryColumnsData(req, unitGroups);
+  const columnData = await queryColumnsData(
+    req,
+    filterByUnits ? unitGroups : null,
+  );
 
   // Process and send response
-  return await prepareColumnData(req, columnData, unitGroups);
+  return await prepareColumnData(req, columnData, unitGroups, filterByUnits);
 }
 
 export function getColumnDataCompat(req, callback) {
@@ -57,12 +61,16 @@ export function getColumnDataCompat(req, callback) {
   })();
 }
 
-export function isUnitFilteringRequired(req) {
+/** Whether a unit filter (lith_id, int_id, …) restricts the columns returned,
+ * so that a column with no matching units is left out. */
+export function hasUnitFilters(req) {
   const columnFilters = [
     "col_id",
     "col_type",
     "project_id",
+    "col_group_id",
     "status_code",
+    "status",
     "adjacents",
     "lat",
     "lng",
@@ -75,11 +83,6 @@ export function isUnitFilteringRequired(req) {
       return true;
     }
   }
-  if (req.query.response === "long") {
-    // If we want long response, we need unit data
-    return true;
-  }
-
   return false;
 }
 
@@ -96,8 +99,9 @@ async function prepareColumnData(
   req,
   column_data: ColumnData,
   unit_data: UnitDataMap | null,
+  filterByUnits: boolean,
 ) {
-  let data = finalizeColumnsData(req, column_data, unit_data);
+  let data = finalizeColumnsData(req, column_data, unit_data, filterByUnits);
   if (req.query.format && acceptedFormats.geo[req.query.format]) {
     data = await buildGeoResult(req, data);
   }
@@ -254,7 +258,24 @@ async function queryColumnsData(req, new_cols: UnitDataMap | null) {
   return result.rows;
 }
 
-function finalizeColumnsData(req, column_data, unit_data) {
+/* The unit summary of a column with no units */
+const emptyUnitSummary = {
+  max_thick: 0,
+  max_min_thick: 0,
+  min_min_thick: 0,
+  b_age: null,
+  t_age: null,
+  b_int_name: null,
+  t_int_name: null,
+  pbdb_collections: 0,
+  lith: [],
+  environ: [],
+  econ: [],
+  t_units: 0,
+  t_sections: 0,
+};
+
+function finalizeColumnsData(req, column_data, unit_data, filterByUnits) {
   if (!column_data) return column_data;
   // Merge column and unit data
 
@@ -265,16 +286,19 @@ function finalizeColumnsData(req, column_data, unit_data) {
         d.refs = larkin.jsonifyPipes(d.refs, "integers");
       }
       if (unit_data != null) {
-        if (unit_data[d.col_id] == null) {
-          // This column has no units that match the filters, so we should exclude it from the response
-          return null;
+        let units = unit_data[d.col_id];
+        if (units == null) {
+          // No units match the filters: leave the column out. With no unit
+          // filter, the column simply has no units.
+          if (filterByUnits) return null;
+          units = emptyUnitSummary;
         }
 
-        d.t_units = unit_data[d.col_id].t_units;
-        d.t_sections = unit_data[d.col_id].t_sections;
+        d.t_units = units.t_units;
+        d.t_sections = units.t_sections;
 
         if (req.query.response === "long") {
-          d = _.extend(d, unit_data[d.col_id]);
+          d = _.extend(d, units);
 
           if (req.query.format === "csv") {
             d.lith = larkin.pipifyAttrs(d.lith);
@@ -289,12 +313,13 @@ function finalizeColumnsData(req, column_data, unit_data) {
 }
 
 function buildOutputConfig(req) {
-  let cfg = {
+  let cfg: any = {
     format: acceptedFormats.standard[req.query.format]
       ? req.query.format
       : "json",
     compact: true,
     refs: "refs",
+    warnings: larkin.unknownParameterWarnings(req, "/columns"),
   };
 
   if (req.query.format && acceptedFormats.geo[req.query.format]) {

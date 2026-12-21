@@ -32,10 +32,10 @@ module.exports = function (req, res, next, cb) {
     sql += " WHERE econ = :econ";
     params["econ"] = req.query.econ;
   } else if (req.query.econ_type) {
-    sql += " WHERE econ_type = :econ_type";
+    sql += " WHERE econ_type::text = :econ_type";
     params["econ_type"] = req.query.econ_type;
   } else if (req.query.econ_class) {
-    sql += " WHERE econ_class = :econ_class";
+    sql += " WHERE econ_class::text = :econ_class";
     params["econ_class"] = req.query.econ_class;
   }
 
@@ -49,7 +49,7 @@ module.exports = function (req, res, next, cb) {
     if (error) {
       larkin.trace("The error still returned from larkin");
       if (cb) {
-        cb(error);
+        return cb(error);
       } else {
         return larkin.error(req, res, next, error);
       }
