@@ -1,6 +1,5 @@
 var api = require("../api");
 var larkin = require("../larkin");
-var dbgeo = require("dbgeo");
 
 import { buildProjectsFilter } from "../utils";
 
@@ -92,13 +91,12 @@ module.exports = function (req, res, next, cb) {
 
     // if a geographic format is requested
     if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
-      dbgeo.parse(
+      larkin.geoParse(
         result,
         {
           geometryType: "ll",
           geometryColumn: ["lng", "lat"],
           outputFormat: larkin.getOutputFormat(req.query.format),
-          precision: 6,
         },
         (error, geoResult) => {
           if (error) {

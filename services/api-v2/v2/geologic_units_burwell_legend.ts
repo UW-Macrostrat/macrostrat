@@ -289,7 +289,7 @@ module.exports = function (req, res, next, cb) {
                 req.query.format &&
                 api.acceptedFormats.geo[req.query.format]
               ) {
-                dbgeo.parse(
+                larkin.geoParse(
                   result.rows,
                   {
                     geometryType: "geojson",
@@ -301,11 +301,6 @@ module.exports = function (req, res, next, cb) {
                       if (cb) return cb(error);
                       larkin.error(req, res, next, error);
                     } else {
-                      if (
-                        larkin.getOutputFormat(req.query.format) === "geojson"
-                      ) {
-                        result = gp(result, 5);
-                      }
                       if (cb) return cb(null, result);
                       larkin.sendData(
                         req,

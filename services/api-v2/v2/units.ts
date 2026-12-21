@@ -1,7 +1,5 @@
 var api = require("./api"),
   async = require("async"),
-  dbgeo = require("dbgeo"),
-  gp = require("geojson-precision"),
   larkin = require("./larkin");
 
 import defs from "./defs";
@@ -715,7 +713,7 @@ async function buildAndExecuteMainQuery(req, internal = false) {
           : ["clng", "clat"];
 
     return new Promise((resolve, reject) => {
-      dbgeo.parse(
+      larkin.geoParse(
         result.rows,
         {
           geometryType: "ll",
@@ -726,9 +724,6 @@ async function buildAndExecuteMainQuery(req, internal = false) {
           if (error) {
             reject(new Error("An error was incurred during conversion"));
           } else {
-            if (larkin.getOutputFormat(req.query.format) === "geojson") {
-              output = gp(output, 4);
-            }
             resolve(output);
           }
         },

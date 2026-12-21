@@ -1,5 +1,4 @@
 const larkin = require("./larkin");
-const dbgeo = require("dbgeo");
 
 module.exports = (req, res, next) => {
   if (Object.keys(req.query).length < 1) {
@@ -24,11 +23,10 @@ module.exports = (req, res, next) => {
         return larkin.error(req, res, next);
       }
 
-      dbgeo.parse(
+      larkin.geoParse(
         result.rows,
         {
           outputFormat: "geojson",
-          precision: 4,
         },
         (error, result) => {
           if (error) {

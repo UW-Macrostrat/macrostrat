@@ -12,3 +12,6 @@ api-v2: minor
 - `/units` with no recognised parameter returns HTTP 400 rather than 500
 - `/columns` and `/units` warn about unknown parameters in `success.warnings` and an `X-Macrostrat-Warning` header (#460)
 - `/columns` filters on `lith_group`, which it previously ignored, and documents `col_group_id`, `status`, `shape` and `sample`
+- Every geographic response rounds coordinates to 5 decimal places (about 1 m) through one helper, in TopoJSON as well as GeoJSON. Routes previously used 3, 4, 5, 6 or no rounding: `/columns` and `/units` gain a decimal, `/mobile/point_details` column polygons gain two, and `places`, `defs/drilling_sites`, `defs/columns` and `geologic_units/map/points` lose one
+- A feature without a location (e.g. a measurement with no lat/lng) has a `null` geometry rather than an invalid point
+- `geologic_units/map/legend` geographic formats no longer fail on a missing import

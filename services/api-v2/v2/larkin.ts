@@ -3,7 +3,9 @@ var async = require("async"),
   credentials = require("./credentials"),
   csv = require("csv-express"),
   api = require("./api"),
-  validator = require("validator");
+  validator = require("validator"),
+  dbgeo = require("dbgeo"),
+  topojson = require("topojson");
 const named = require("yesql").pg;
 const { Client, Pool } = require("pg");
 
@@ -447,6 +449,92 @@ enum APICapability {
       throw new Error("Invalid parameters: " + invalidParams.join(", "));
     }
     return;
+  };
+
+  /** Decimal places kept in the coordinates of every geographic response:
+   * about 1 m at the equator, finer than the data the API serves. */
+  larkin.COORDINATE_PRECISION = 5;
+
+  function roundPositions(coords: any[], precision: number): any[] {
+    return coords.map((c) =>
+      Array.isArray(c)
+        ? roundPositions(c, precision)
+        : Number.isFinite(c)
+          ? Number(c.toFixed(precision))
+          : c,
+    );
+  }
+
+  /** A GeoJSON geometry with its coordinates rounded. A point without a
+   * location, such as a row with a null lat/lng, becomes a null geometry. */
+  larkin.roundGeometry = function (
+    geom: any,
+    precision: number = larkin.COORDINATE_PRECISION,
+  ) {
+    if (geom == null) return null;
+    if (geom.type === "GeometryCollection") {
+      return {
+        ...geom,
+        geometries: geom.geometries.map((g) =>
+          larkin.roundGeometry(g, precision),
+        ),
+      };
+    }
+    if (
+      geom.type === "Point" &&
+      !(
+        geom.coordinates?.length >= 2 && geom.coordinates.every(Number.isFinite)
+      )
+    ) {
+      return null;
+    }
+    return {
+      ...geom,
+      coordinates: roundPositions(geom.coordinates, precision),
+    };
+  };
+
+  /** `dbgeo.parse` for every geographic response: builds GeoJSON from query
+   * rows, rounds coordinates to COORDINATE_PRECISION, and converts to TopoJSON
+   * if asked, so that both formats carry the same coordinates. dbgeo's own
+   * `precision` option would turn a missing geometry into `{}`, and throw on a
+   * point with a null coordinate. */
+  larkin.geoParse = function (data, params, callback) {
+    const { outputFormat = "geojson", precision, ...rest } = params ?? {};
+    try {
+      dbgeo.parse(
+        data,
+        { ...rest, outputFormat: "geojson" },
+        (error, geojson) => {
+          if (error) return callback(error);
+          for (const feature of geojson.features) {
+            feature.geometry = larkin.roundGeometry(feature.geometry);
+          }
+          if (outputFormat !== "topojson") return callback(null, geojson);
+          callback(
+            null,
+            topojson.topology(
+              { output: geojson },
+              {
+                "property-transform": (feature) => feature.properties,
+                quantization: null,
+              },
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      // dbgeo throws, rather than calling back, on a geometry it cannot parse
+      callback(error);
+    }
+  };
+
+  larkin.geoParseAsync = function (data, params): Promise<any> {
+    return new Promise((resolve, reject) => {
+      larkin.geoParse(data, params, (error, result) =>
+        error ? reject(error) : resolve(result),
+      );
+    });
   };
 
   larkin.getOutputFormat = function (requestedFormat) {

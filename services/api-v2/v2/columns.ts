@@ -1,9 +1,7 @@
 import { getColumnFilters, getUnitsData } from "./units";
 
-import dbgeo from "dbgeo";
 import * as larkin from "./larkin";
 import _ from "underscore";
-import gp from "geojson-precision";
 import { acceptedFormats } from "./api";
 import { sharedUnitFilters } from "./defs";
 import { buildSQLQuery } from "./utils";
@@ -332,7 +330,7 @@ function buildOutputConfig(req) {
 async function buildGeoResult(req, data) {
   const outputFormat = larkin.getOutputFormat(req.query.format);
   const output = await new Promise((resolve, reject) => {
-    dbgeo.parse(
+    larkin.geoParse(
       data || [],
       {
         geometryColumn: "geojson",
@@ -346,5 +344,5 @@ async function buildGeoResult(req, data) {
     );
   });
 
-  return outputFormat === "geojson" ? gp(output, 4) : output;
+  return output;
 }

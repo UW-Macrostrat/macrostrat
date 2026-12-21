@@ -1,7 +1,6 @@
 import { getUnitsData } from "./units";
 
 var api = require("./api"),
-  dbgeo = require("dbgeo"),
   larkin = require("./larkin");
 
 import { buildProjectsFilter } from "./utils";
@@ -43,7 +42,7 @@ export async function handleFossilsRoute(req, res, next) {
     // Handle geo formatting if needed
     if (geo) {
       const geoResult = await new Promise((resolve, reject) => {
-        dbgeo.parse(
+        larkin.geoParse(
           results.rows,
           {
             outputFormat: larkin.getOutputFormat(req.query.format),

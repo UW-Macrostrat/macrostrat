@@ -1,7 +1,5 @@
 var api = require("../api");
 var async = require("async");
-var dbgeo = require("dbgeo");
-var gp = require("geojson-precision");
 var mapshaper = require("mapshaper");
 var larkin = require("../larkin");
 
@@ -122,7 +120,7 @@ module.exports = function (req, res, next, cb) {
           // Requesting geographic data
           if (req.query.format && api.acceptedFormats.geo[req.query.format]) {
             // Convert the db response to a proper FeatureCollection
-            dbgeo.parse(
+            larkin.geoParse(
               result.rows,
               {
                 geometryColumn: "geometry",
@@ -134,11 +132,6 @@ module.exports = function (req, res, next, cb) {
                   if (cb) return cb(error);
                   larkin.error(req, res, next, error);
                 } else {
-                  // Trim precision if GeoJSON
-                  if (larkin.getOutputFormat(req.query.format) === "geojson") {
-                    result = gp(result, 5);
-                  }
-
                   // Simplify the output!
                   mapshaper.applyCommands(
                     "-simplify 14% visvalingam weighted",

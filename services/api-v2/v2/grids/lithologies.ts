@@ -2,7 +2,6 @@ var api = require("../api"),
   larkin = require("../larkin"),
   grid = require("brute-force-equal-area"),
   crypto = require("crypto"),
-  dbgeo = require("dbgeo"),
   async = require("async");
 
 // via http://blog.tompawlak.org/how-to-generate-random-values-nodejs-javascript
@@ -126,10 +125,12 @@ module.exports = function (req, res, next) {
             if (error) {
               callback(error);
             }
-            dbgeo.parse(
+            larkin.geoParse(
+              result.rows,
               {
+                geometryType: "geojson",
+                geometryColumn: "geometry",
                 outputFormat: larkin.getOutputFormat(req.query.format),
-                data: result.rows,
               },
               function (error, geojson) {
                 if (error) {

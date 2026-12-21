@@ -1,6 +1,5 @@
 var api = require("./api"),
   async = require("async"),
-  dbgeo = require("dbgeo"),
   larkin = require("./larkin");
 module.exports = function (req, res, next) {
   if (!req.query.age && !req.query.interval_name && !("sample" in req.query)) {
@@ -51,7 +50,7 @@ module.exports = function (req, res, next) {
         if (error) {
           larkin.error(req, res, next, "Invalid query");
         } else {
-          dbgeo.parse(
+          larkin.geoParse(
             data,
             {
               geometryType: "geojson",

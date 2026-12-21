@@ -1,5 +1,4 @@
 var api = require("./api");
-var dbgeo = require("dbgeo");
 var larkin = require("./larkin");
 
 module.exports = function (req, res, next) {
@@ -243,7 +242,7 @@ module.exports = function (req, res, next) {
       }
 
       if (geo) {
-        dbgeo.parse(
+        larkin.geoParse(
           response.rows,
           {
             outputFormat: larkin.getOutputFormat(req.query.format),

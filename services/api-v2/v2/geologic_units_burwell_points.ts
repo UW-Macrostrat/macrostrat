@@ -1,6 +1,5 @@
 var api = require("./api");
 var larkin = require("./larkin");
-var dbgeo = require("dbgeo");
 
 module.exports = function (req, res, next) {
   if (Object.keys(req.query).length < 1) {
@@ -114,7 +113,7 @@ module.exports = function (req, res, next) {
           },
         );
       } else {
-        dbgeo.parse(
+        larkin.geoParse(
           result.rows,
           {
             outputFormat:
@@ -123,7 +122,6 @@ module.exports = function (req, res, next) {
                 : "geojson",
             geometryType: "ll",
             geometryColumn: ["longitude", "latitude"],
-            precision: 6,
           },
           function (error, output) {
             if (error) {

@@ -42,6 +42,11 @@ TypeScript, run directly with `tsx` (no build step). It was the separate
 shapes additively, and keep old parameter names working (e.g. `compilation`
 beside `source` on `map_query_v2`).
 
+Build GeoJSON and TopoJSON with `larkin.geoParse` (or `geoParseAsync`), not
+`dbgeo.parse`, and round a bare geometry with `larkin.roundGeometry`. Both keep
+`larkin.COORDINATE_PRECISION` decimal places, so every route serves the same
+precision; don't pass a per-route `precision` or trim with `geojson-precision`.
+
 ## Releases
 
 CI releases on merge to `main` (`.github/workflows/build-api-v2.yaml` at the
