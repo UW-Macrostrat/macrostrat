@@ -38,11 +38,12 @@ MATCH_STRAT_NAMES_INFO = {
                 "Supports multiple names separated by semicolons.",
                 "concept_name": "string, concept name text to match (e.g. 'Navajo'). "
                 "Alternative to strat_name. Enables concept-based matching.",
-                "strat_name_id": "integer, a Macrostrat stratigraphic name ID to match directly. "
+                "strat_name_id": "integer(s), one or more Macrostrat stratigraphic name IDs "
+                "to match directly, comma-separated (strat_name_id=1105,2010) or repeated. "
                 "Alternative to strat_name.",
-                "concept_id": "integer, a Macrostrat concept ID to match directly. "
-                "Alternative to concept_name. Can be combined with strat_name_id "
-                "to filter by concept.",
+                "concept_id": "integer(s), one or more Macrostrat concept IDs to match "
+                "directly, comma-separated or repeated. Alternative to concept_name. "
+                "Can be combined with strat_name_id to filter by concept.",
                 "lat": "number, latitude of the query location. Must be used with lng.",
                 "lng": "number, longitude of the query location. Must be used with lat.",
                 "col_id": "integer, a specific Macrostrat column ID. "
@@ -70,10 +71,9 @@ MATCH_STRAT_NAMES_INFO = {
                 "age_tolerance": "number, allowable gap in millions of years between the query "
                 "age window and a unit's age range. Default 0 (strict overlap). A unit falling "
                 "short of overlapping the window by no more than this amount is still matched, "
-                "and reported with age_basis='adjacent interval'. Requires an age window "
-                "to widen: supply interval, or both bounds via b_age/b_interval and "
-                "t_age/t_interval, otherwise the request is rejected with a 422. Does not "
-                "affect priority.",
+                "and reported with age_basis='adjacent interval'. Widens whichever age "
+                "bounds are given (via interval, b_age/b_interval or t_age/t_interval), "
+                "and is ignored if there are none. Does not affect priority.",
                 "location_tolerance": "number, how far in kilometres an adjacent column may be "
                 "from the column containing the query location and still contribute matches. "
                 "Default 0 km. "
@@ -483,25 +483,37 @@ def standardize_names(source_text):
     return tuple(sorted(deduplicate_strat_names(res)))
 
 
-def standardize_names_from_id(db, strat_name_id: int, concept_id: int | None):
-    """Look up a strat name by ID and convert it to standardized names."""
-    if concept_id is None:
-        result = db.run_query(
-            "SELECT strat_name FROM macrostrat.strat_names WHERE id = :id",
-            {"id": strat_name_id},
-        ).first()
-        include_concept = False
+def standardize_names_from_id(
+    db, strat_name_ids: list[int] | None, concept_ids: list[int] | None = None
+):
+    """Look up strat names by ID and convert them to standardized names.
+
+    Concept IDs take precedence: each concept contributes one representative name
+    (its lowest strat_name_id) and concept-basis matches are kept. Otherwise each
+    strat_name_id contributes its own name. Raises ValueError naming any ID that
+    does not exist.
+    """
+    if concept_ids:
+        field, ids, include_concept = "concept_id", concept_ids, True
+        sql = """
+            SELECT DISTINCT ON (concept_id) concept_id AS id, strat_name
+            FROM macrostrat.strat_names
+            WHERE concept_id = ANY(:ids)
+            ORDER BY concept_id, id
+        """
     else:
-        result = db.run_query(
-            "SELECT strat_name FROM macrostrat.strat_names WHERE concept_id = :concept_id",
-            {"concept_id": concept_id},
-        ).first()
-        include_concept = True
-    if result is None:
+        field, ids, include_concept = "strat_name_id", strat_name_ids, False
+        sql = "SELECT id, strat_name FROM macrostrat.strat_names WHERE id = ANY(:ids)"
+    rows = db.run_query(sql, {"ids": list(ids)}).fetchall()
+
+    missing = sorted(set(ids) - {row.id for row in rows})
+    if missing:
         raise ValueError(
-            f"No stratigraphic name found for strat_name_id={strat_name_id}"
+            f"No stratigraphic name found for {field}="
+            + ",".join(str(i) for i in missing)
         )
-    return standardize_names(result.strat_name), include_concept
+    names = set().union(*(standardize_names(row.strat_name) for row in rows))
+    return tuple(sorted(names)), include_concept
 
 
 def format_names(strat_names, **kwargs):

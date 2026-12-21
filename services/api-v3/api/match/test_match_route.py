@@ -591,13 +591,32 @@ def test_age_basis_is_set_for_a_half_open_age_window(client):
     assert {m["age_basis"] for m in matches} == {"containing interval"}
 
 
-def test_age_tolerance_requires_an_age_window(client):
-    """A tolerance with no window to widen is a 422, not a silent no-op."""
-    response = client.get(
-        "/strat-names", params={**LAWRENCE_NO_INTERVAL, "age_tolerance": 0.5}
+def test_age_tolerance_is_ignored_without_an_age_window(client):
+    """With no window to widen, a tolerance is accepted and changes nothing (#354)."""
+    base = {**LAWRENCE_NO_INTERVAL, "all": True}
+    without = client.get("/strat-names", params=base)
+    with_tolerance = client.get("/strat-names", params={**base, "age_tolerance": 0.5})
+    assert with_tolerance.status_code == 200
+    assert (
+        with_tolerance.json()["results"][0]["unit_matches"]
+        == without.json()["results"][0]["unit_matches"]
     )
-    assert response.status_code == 422
-    assert "age_tolerance" in response.text
+
+
+def test_age_tolerance_widens_a_half_open_age_window(client):
+    """A single bound is widened too: t_age at the Kasimovian top reaches unit 3962."""
+    params = {**LAWRENCE_NO_INTERVAL, "col_id": 101, "t_age": 303.7, "all": True}
+    strict = client.get("/strat-names", params=params)
+    widened = client.get("/strat-names", params={**params, "age_tolerance": 0.5})
+    assert widened.status_code == 200
+    assert 3962 not in {
+        m["unit_id"] for m in strict.json()["results"][0]["unit_matches"]
+    }
+    recovered = [
+        m for m in widened.json()["results"][0]["unit_matches"] if m["unit_id"] == 3962
+    ]
+    assert len(recovered) == 1
+    assert recovered[0]["age_basis"] == "adjacent interval"
 
 
 def test_age_tolerance_accepts_an_absolute_age_window(client):
@@ -615,6 +634,73 @@ def test_age_tolerance_accepts_an_absolute_age_window(client):
     assert response.status_code == 200
     matches = response.json()["results"][0]["unit_matches"]
     assert 101 in {m["col_id"] for m in matches}
+
+
+# -- multiple strat_name_id / concept_id values (#353) ------------------------
+
+# Column 101 holds the Lawrence Fm (strat_name_id 1105, concept 8666, unit 3962)
+# directly above the Stranger Fm (strat_name_id 2010, concept 15876, unit 3963).
+LAWRENCE_AND_STRANGER_UNITS = {3962, 3963}
+
+
+def exact_units(response):
+    assert response.status_code == 200
+    matches = response.json()["results"][0]["unit_matches"]
+    return {m["unit_id"] for m in matches if m["name_basis"] == "exact"}
+
+
+@mark.parametrize(
+    "ids",
+    ["1105,2010", ["1105", "2010"], " 1105 , 2010 "],
+    ids=["comma-separated", "repeated", "whitespace"],
+)
+def test_multiple_strat_name_ids(client, ids):
+    response = client.get(
+        "/strat-names", params={"col_id": 101, "strat_name_id": ids, "all": True}
+    )
+    assert exact_units(response) == LAWRENCE_AND_STRANGER_UNITS
+
+
+def test_multiple_concept_ids(client):
+    response = client.get(
+        "/strat-names", params={"col_id": 101, "concept_id": "8666,15876", "all": True}
+    )
+    assert exact_units(response) == LAWRENCE_AND_STRANGER_UNITS
+
+
+def test_single_strat_name_id_is_unchanged(client):
+    response = client.get(
+        "/strat-names", params={"col_id": 101, "strat_name_id": 1105, "all": True}
+    )
+    assert exact_units(response) == {3962}
+
+
+@mark.parametrize(
+    "strat_name_id", [1105, [1105, 2010], "1105,2010"], ids=["int", "list", "string"]
+)
+def test_batch_accepts_strat_name_id_lists(client, strat_name_id):
+    response = client.post(
+        "/strat-names",
+        params={"col_id": 101, "all": True},
+        json=[{"strat_name_id": strat_name_id}],
+    )
+    expected = {3962} if strat_name_id == 1105 else LAWRENCE_AND_STRANGER_UNITS
+    assert exact_units(response) == expected
+
+
+def test_unknown_strat_name_id_returns_422(client):
+    response = client.get(
+        "/strat-names", params={"col_id": 101, "strat_name_id": "1105,999999999"}
+    )
+    assert response.status_code == 422
+    assert "999999999" in response.text
+
+
+def test_non_integer_strat_name_id_returns_422(client):
+    response = client.get(
+        "/strat-names", params={"col_id": 101, "strat_name_id": "1105,abc"}
+    )
+    assert response.status_code == 422
 
 
 # -- location_tolerance -------------------------------------------------------

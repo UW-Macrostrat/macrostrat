@@ -68,6 +68,26 @@ def _fold_case(value):
     return value.casefold() if isinstance(value, str) else value
 
 
+def _split_ids(value):
+    """Accept an ID list as an int, a comma-separated string, or a list of either.
+
+    Repeated query parameters (?strat_name_id=1&strat_name_id=2) arrive as a list,
+    and comma-separated ones (?strat_name_id=1,2) as a single string.
+    """
+    if value is None:
+        return None
+    ids = []
+    for item in value if isinstance(value, list) else [value]:
+        if isinstance(item, str):
+            ids.extend(part.strip() for part in item.split(",") if part.strip())
+        else:
+            ids.append(item)
+    return ids or None
+
+
+IDList = Annotated[list[int] | None, BeforeValidator(_split_ids)]
+
+
 class UnknownIntervalError(ValueError):
     """Raised when an interval name or ID is not present in macrostrat.intervals.
 
@@ -114,11 +134,15 @@ class MatchQueryFields(BaseModel):
             "Kayenta",
         ],
     )
-    strat_name_id: int | None = Field(
-        None, description="A Macrostrat stratigraphic name ID to match directly."
+    strat_name_id: IDList = Field(
+        None,
+        description="One or more Macrostrat stratigraphic name IDs to match "
+        "directly, comma-separated or repeated.",
     )
-    concept_id: int | None = Field(
-        None, description="A Macrostrat concept ID to match directly."
+    concept_id: IDList = Field(
+        None,
+        description="One or more Macrostrat concept IDs to match directly, "
+        "comma-separated or repeated.",
     )
     identifier: str | int | None = Field(
         None, description="An optional identifier to associate with this query."
@@ -149,9 +173,9 @@ class MatchQueryFields(BaseModel):
             "Allowable gap, in millions of years, between the query age window and a "
             "unit's age range. A unit falling short of overlapping the window by no "
             "more than this amount is still matched, and reported with "
-            "age_basis='adjacent interval'. Requires an age window to widen: "
-            "supply `interval`, or both bounds via b_age/b_interval and t_age/t_interval. "
-            "Does not affect `priority`."
+            "age_basis='adjacent interval'. Widens whichever age bounds are given "
+            "(via interval, b_age/b_interval or t_age/t_interval), and is ignored if "
+            "there are none. Does not affect `priority`."
         ),
     )
     location_tolerance: float = Field(
@@ -247,20 +271,6 @@ class MatchQuery(MatchQueryFields):
         if self.strat_name is not None and self.strat_name_id is not None:
             raise ValueError(
                 "Only one of strat_name or strat_name_id can be provided, not both."
-            )
-        return self
-
-    @model_validator(mode="after")
-    def validate_age_tolerance(self):
-        """A tolerance needs an age window to widen, or it silently does nothing."""
-        has_window = self.interval is not None or (
-            (self.b_age is not None or self.b_interval is not None)
-            and (self.t_age is not None or self.t_interval is not None)
-        )
-        if self.age_tolerance > 0 and not has_window:
-            raise ValueError(
-                "age_tolerance requires an age window to widen: provide `interval`, "
-                "or both `b_age`/`b_interval` and `t_age`/`t_interval`."
             )
         return self
 
@@ -765,10 +775,13 @@ def _all_params_match(vals: dict, params: MatchQuery) -> bool:
     """Check whether all user-supplied params match the row values."""
     if (
         params.strat_name_id is not None
-        and vals.get("strat_name_id") != params.strat_name_id
+        and vals.get("strat_name_id") not in params.strat_name_id
     ):
         return False
-    if params.concept_id is not None and vals.get("concept_id") != params.concept_id:
+    if (
+        params.concept_id is not None
+        and vals.get("concept_id") not in params.concept_id
+    ):
         return False
     if params.b_age is not None and (
         vals.get("b_age") is None or vals["b_age"] < params.b_age
@@ -855,23 +868,24 @@ def build_match_data(db, params):
     else:
         col_ids = [col_id]
 
+    if params.strat_name is not None:
+        names = standardize_names(params.strat_name)
+        include_concept = False
+    elif params.concept_name is not None:
+        names = standardize_names(params.concept_name)
+        include_concept = True
+    else:
+        try:
+            names, include_concept = standardize_names_from_id(
+                db, params.strat_name_id, params.concept_id
+            )
+        except ValueError as err:
+            raise HTTPException(status_code=422, detail=str(err))
+
     results: list[MatchResult] = []
     messages: list[MatchMessage] = []
     print("here are the found col_ids", col_ids)
     for col_id in col_ids:
-        if params.strat_name is not None:
-            names = standardize_names(params.strat_name)
-            print("standardized strat_name from user", names)
-            include_concept = False
-        elif params.concept_name is not None:
-            names = standardize_names(params.concept_name)
-            include_concept = True
-        else:
-            names, include_concept = standardize_names_from_id(
-                db, params.strat_name_id, params.concept_id
-            )
-            print("standardized strat_name from user's strat_name_id parameter", names)
-
         with db.engine.connect() as conn:
             rows = get_all_matched_units(
                 conn,
