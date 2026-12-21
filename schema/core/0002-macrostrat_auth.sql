@@ -88,3 +88,16 @@ CREATE TRIGGER update_updated_on_trigger BEFORE UPDATE ON macrostrat_auth."user"
 -- `expires_on > now()` is rejected (42P17, now() is STABLE not IMMUTABLE), and
 -- a plain UNIQUE on label would block reissuing after a revocation, since
 -- revoked rows are kept for the record. Enforced in the API and CLI instead.
+
+-- Who may see and edit a project. Row visibility follows from this table through
+-- the policies in 0002-macrostrat_visibility.sql.
+CREATE TABLE macrostrat_auth.project_member (
+    project_id integer not null references macrostrat.projects(id) on delete cascade,
+    user_id    integer not null references macrostrat_auth."user"(id) on delete cascade,
+    role       text not null default 'owner'
+        constraint project_member_role_check check (role in ('owner', 'editor', 'viewer')),
+    added_by   integer references macrostrat_auth."user"(id) on delete set null,
+    added_on   timestamp with time zone default now() not null,
+    primary key (project_id, user_id)
+);
+CREATE INDEX project_member_user_idx ON macrostrat_auth.project_member (user_id);
