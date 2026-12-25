@@ -218,6 +218,7 @@ ALTER SEQUENCE maps.legend_legend_id_seq OWNED BY maps.legend.legend_id;
 
 COMMENT ON COLUMN maps.legend.color IS
   'Display color derived from the unit''s age; see source_color for the published one';
+-- Published fills don't define a unit: keying on them would change existing legend_ids.
 COMMENT ON COLUMN maps.legend.source_color IS
   'The published fill color, where all of the unit''s polygons agree';
 COMMENT ON COLUMN maps.legend.source_pattern IS
