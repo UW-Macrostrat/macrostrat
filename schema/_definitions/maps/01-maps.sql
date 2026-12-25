@@ -119,13 +119,13 @@ CREATE SEQUENCE maps.line_ids
     CACHE 1;
 
 /** How well a line's position is known: the FGDC scale that sets its stroke. */
-CREATE TABLE maps.line_location (
+CREATE TABLE maps.location_certainty (
   id text PRIMARY KEY,
   rank integer NOT NULL UNIQUE,
   description text NOT NULL
 );
 
-INSERT INTO maps.line_location (id, rank, description) VALUES
+INSERT INTO maps.location_certainty (id, rank, description) VALUES
   ('accurate', 0, 'Located where drawn; a solid line.'),
   ('approximate', 1, 'Approximately located; long dashes.'),
   ('inferred', 2, 'Inferred; short dashes.'),
@@ -145,11 +145,10 @@ CREATE TABLE maps.lines (
     type character varying(100),
     direction character varying(40),
     scale maps.map_scale NOT NULL,
-    location text REFERENCES maps.line_location(id),
-    questionable boolean,
+    location_certainty text REFERENCES maps.location_certainty(id),
+    uncertain boolean,
     location_confidence_m numeric
       CONSTRAINT lines_location_confidence_positive CHECK (location_confidence_m > 0),
-    symbol text,
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
     CONSTRAINT lines_pkey PRIMARY KEY (line_id)
 );
@@ -161,14 +160,12 @@ ALTER TABLE maps.lines SET (
 );
 ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
 
-COMMENT ON COLUMN maps.lines.location IS
-  'Location certainty as the source states it; null where it does not say';
-COMMENT ON COLUMN maps.lines.questionable IS
-  'Existence or identity is questionable; null where the source does not say';
+COMMENT ON COLUMN maps.lines.location_certainty IS
+  'As the source states it; null where it does not say';
+COMMENT ON COLUMN maps.lines.uncertain IS
+  'The source marks the line uncertain, often without saying how; null where it does not say';
 COMMENT ON COLUMN maps.lines.location_confidence_m IS
   'Positional accuracy in metres, where the source gives one';
-COMMENT ON COLUMN maps.lines.symbol IS
-  'The source''s own symbol code, prefixed with its scheme (fgdc:02.01.03)';
 SET default_table_access_method = heap;
 
 /** TODO: make this sequence a bit more generic */
@@ -637,16 +634,6 @@ create table maps.point_type (
     description text
 );
 
-/** What a source's line symbol code means, so GeMS imports resolve alike. */
-CREATE TABLE maps.line_symbol (
-  id text PRIMARY KEY,
-  description text,
-  line_type text,
-  location text REFERENCES maps.line_location(id),
-  questionable boolean,
-  directional boolean
-);
-
 /** Which symbology a map's data supports; no row means unknown or absent. */
 CREATE TABLE maps.source_symbology (
   source_id integer NOT NULL REFERENCES maps.sources(source_id) ON DELETE CASCADE,
@@ -655,7 +642,7 @@ CREATE TABLE maps.source_symbology (
   PRIMARY KEY (source_id, capability),
   CONSTRAINT source_symbology_state_valid CHECK (
     (capability = 'line_direction' AND state IN ('right_hand', 'left_hand', 'unreliable'))
-    OR (capability IN ('line_location', 'source_color', 'pattern')
+    OR (capability IN ('location_certainty', 'source_color', 'pattern')
         AND state IN ('populated', 'validated'))
   )
 );
