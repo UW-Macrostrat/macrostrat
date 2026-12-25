@@ -118,6 +118,19 @@ CREATE SEQUENCE maps.line_ids
     NO MAXVALUE
     CACHE 1;
 
+/** How well a line's position is known; sets the stroke of an exposed line. */
+CREATE TABLE maps.location_certainty (
+  id text PRIMARY KEY,
+  rank integer NOT NULL UNIQUE,
+  description text NOT NULL
+);
+
+INSERT INTO maps.location_certainty (id, rank, description) VALUES
+  ('accurate', 0, 'Located where drawn; a solid line.'),
+  ('approximate', 1, 'Approximately located; long dashes.'),
+  ('inferred', 2, 'Inferred; short dashes.')
+ON CONFLICT (id) DO NOTHING;
+
 /** One table for every scale; see `maps.polygons` below for the design. */
 CREATE TABLE maps.lines (
     line_id integer DEFAULT nextval('maps.line_ids'::regclass) NOT NULL,
@@ -131,6 +144,12 @@ CREATE TABLE maps.lines (
     type character varying(100),
     direction character varying(40),
     scale maps.map_scale NOT NULL,
+    -- Columns added to deal with line uncertainty
+    location_certainty text REFERENCES maps.location_certainty(id),
+    covered boolean,
+    uncertain boolean,
+    uncertainty_width numeric
+    CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
     CONSTRAINT lines_pkey PRIMARY KEY (line_id)
 );
@@ -141,6 +160,14 @@ ALTER TABLE maps.lines SET (
   autovacuum_analyze_scale_factor = 0.01
 );
 ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
+
+COMMENT ON COLUMN maps.lines.location_certainty IS 'Accuracy of the line''s position';
+COMMENT ON COLUMN maps.lines.covered IS
+  'Concealed by younger material or water, however well located';
+COMMENT ON COLUMN maps.lines.uncertain IS
+  'Whether the line is known to be uncertain, usually drawn with question marks; separate from location certainty';
+COMMENT ON COLUMN maps.lines.uncertainty_width IS
+  'Full width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
 
 /** TODO: make this sequence a bit more generic */
@@ -166,6 +193,9 @@ CREATE TABLE maps.legend (
     best_age_bottom numeric,
     best_age_top numeric,
     color text,
+    source_color text
+      CONSTRAINT legend_source_color_hex CHECK (source_color ~ '^#[0-9a-f]{6}$'),
+    source_pattern text,
     unit_ids integer[],
     concept_ids integer[],
     strat_name_ids integer[],
@@ -186,11 +216,23 @@ CREATE TABLE maps.legend (
 -- Not sure if this is necessary, but it seems like a good idea to link the sequence to the table column
 ALTER SEQUENCE maps.legend_legend_id_seq OWNED BY maps.legend.legend_id;
 
+COMMENT ON COLUMN maps.legend.color IS
+  'Display color derived from the unit''s age; see source_color for the published one';
+-- Published fills don't define a unit: keying on them would change existing legend_ids.
+COMMENT ON COLUMN maps.legend.source_color IS
+  'The published fill color, where all of the unit''s polygons agree';
+COMMENT ON COLUMN maps.legend.source_pattern IS
+  'The published fill pattern (fgdc:670), where all of the unit''s polygons agree';
+
 CREATE TABLE maps.legend_liths (
     legend_id integer NOT NULL,
     lith_id integer NOT NULL,
-    basis_col text NOT NULL
+    basis_col text NOT NULL,
+    proportion text REFERENCES macrostrat.lith_proportion(id)
 );
+
+COMMENT ON COLUMN maps.legend_liths.proportion IS
+  'Share of the unit this lithology makes up; null where the legend does not say';
 
 CREATE SEQUENCE maps.map_ids
     START WITH 1
@@ -227,6 +269,9 @@ CREATE TABLE maps.polygons (
     b_interval integer,
     geom public.geometry(Geometry,4326) NOT NULL,
     scale maps.map_scale NOT NULL,
+    source_color text
+      CONSTRAINT polygons_source_color_hex CHECK (source_color ~ '^#[0-9a-f]{6}$'),
+    source_pattern text,
     CONSTRAINT maps_polygons_geom_check CHECK (maps.polygons_geom_is_valid(geom)),
     CONSTRAINT maps_polygons_pkey PRIMARY KEY (map_id)
 );
@@ -242,6 +287,11 @@ ALTER TABLE maps.polygons SET (
   autovacuum_analyze_scale_factor = 0.01
 );
 ALTER TABLE maps.polygons ALTER COLUMN source_id SET STATISTICS 1000;
+
+COMMENT ON COLUMN maps.polygons.source_color IS
+  'Fill color as published by the map''s author';
+COMMENT ON COLUMN maps.polygons.source_pattern IS
+  'Fill pattern as published, as a symbol id (fgdc:670)';
 
 GRANT USAGE ON SCHEMA maps TO web_admin;
 GRANT SELECT ON TABLE maps.sources TO web_admin;
@@ -594,6 +644,22 @@ create table maps.point_type (
     id text not null primary key,
     description text
 );
+
+/** Which symbology a map's data supports; no row means unknown or absent. */
+CREATE TABLE maps.source_symbology (
+  source_id integer NOT NULL REFERENCES maps.sources(source_id) ON DELETE CASCADE,
+  capability text NOT NULL,
+  state text NOT NULL,
+  PRIMARY KEY (source_id, capability),
+  CONSTRAINT source_symbology_state_valid CHECK (
+    (capability = 'line_direction' AND state IN ('right_hand', 'left_hand', 'unreliable'))
+    OR (capability IN ('location_certainty', 'source_color', 'pattern')
+        AND state IN ('populated', 'validated'))
+  )
+);
+
+COMMENT ON COLUMN maps.source_symbology.state IS
+  'line_direction: the side decorations fall on, relative to digitizing direction';
 
 COMMENT ON TABLE maps.source_operations IS 'Tracks management operations for Macrostrat maps';
 

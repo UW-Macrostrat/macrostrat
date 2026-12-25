@@ -2233,6 +2233,19 @@ CREATE TABLE macrostrat.unit_lith_atts (
   date_mod text
 );
 
+/** Ordinal share of a lithology within a unit; a table so terms are inserts. */
+CREATE TABLE macrostrat.lith_proportion (
+  id text PRIMARY KEY,
+  rank integer,
+  description text NOT NULL
+);
+
+INSERT INTO macrostrat.lith_proportion (id, rank, description) VALUES
+  ('dominant', 2, 'The major constituent of the unit.'),
+  ('subordinate', 1, 'A lesser constituent of the unit.'),
+  ('present', NULL, 'Present, with no proportion stated.')
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE macrostrat.unit_liths (
   id integer NOT NULL,
   lith_id integer NOT NULL,
