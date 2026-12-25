@@ -118,7 +118,7 @@ CREATE SEQUENCE maps.line_ids
     NO MAXVALUE
     CACHE 1;
 
-/** How well a line's position is known: the FGDC scale that sets its stroke. */
+/** How well a line's position is known; sets the stroke of an exposed line. */
 CREATE TABLE maps.location_certainty (
   id text PRIMARY KEY,
   rank integer NOT NULL UNIQUE,
@@ -128,8 +128,7 @@ CREATE TABLE maps.location_certainty (
 INSERT INTO maps.location_certainty (id, rank, description) VALUES
   ('accurate', 0, 'Located where drawn; a solid line.'),
   ('approximate', 1, 'Approximately located; long dashes.'),
-  ('inferred', 2, 'Inferred; short dashes.'),
-  ('concealed', 3, 'Covered by younger material or water; dotted.')
+  ('inferred', 2, 'Inferred; short dashes.')
 ON CONFLICT (id) DO NOTHING;
 
 /** One table for every scale; see `maps.polygons` below for the design. */
@@ -145,10 +144,12 @@ CREATE TABLE maps.lines (
     type character varying(100),
     direction character varying(40),
     scale maps.map_scale NOT NULL,
+    -- Columns added to deal with line uncertainty
     location_certainty text REFERENCES maps.location_certainty(id),
-    questionable boolean,
+    covered boolean,
+    uncertain boolean,
     uncertainty_width numeric
-      CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
+    CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
     CONSTRAINT lines_pkey PRIMARY KEY (line_id)
 );
@@ -160,10 +161,11 @@ ALTER TABLE maps.lines SET (
 );
 ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
 
-COMMENT ON COLUMN maps.lines.location_certainty IS
-  'As the source states it; null where it does not say';
-COMMENT ON COLUMN maps.lines.questionable IS
-  'The source queries the line, often without saying why; null where it does not say';
+COMMENT ON COLUMN maps.lines.location_certainty IS 'Accuracy of the line''s position';
+COMMENT ON COLUMN maps.lines.covered IS
+  'Concealed by younger material or water, however well located';
+COMMENT ON COLUMN maps.lines.uncertain IS
+  'Whether the line is known to be uncertain, usually drawn with question marks; separate from location certainty';
 COMMENT ON COLUMN maps.lines.uncertainty_width IS
   'Full width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
