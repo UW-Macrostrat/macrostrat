@@ -219,9 +219,9 @@ ALTER SEQUENCE maps.legend_legend_id_seq OWNED BY maps.legend.legend_id;
 COMMENT ON COLUMN maps.legend.color IS
   'Display color derived from the unit''s age; see source_color for the published one';
 COMMENT ON COLUMN maps.legend.source_color IS
-  'Fill color as published by the map''s author';
+  'The published fill color, where all of the unit''s polygons agree';
 COMMENT ON COLUMN maps.legend.source_pattern IS
-  'Fill pattern as published, as a symbol id (fgdc:670)';
+  'The published fill pattern (fgdc:670), where all of the unit''s polygons agree';
 
 CREATE TABLE maps.legend_liths (
     legend_id integer NOT NULL,
@@ -268,6 +268,9 @@ CREATE TABLE maps.polygons (
     b_interval integer,
     geom public.geometry(Geometry,4326) NOT NULL,
     scale maps.map_scale NOT NULL,
+    source_color text
+      CONSTRAINT polygons_source_color_hex CHECK (source_color ~ '^#[0-9a-f]{6}$'),
+    source_pattern text,
     CONSTRAINT maps_polygons_geom_check CHECK (maps.polygons_geom_is_valid(geom)),
     CONSTRAINT maps_polygons_pkey PRIMARY KEY (map_id)
 );
@@ -283,6 +286,11 @@ ALTER TABLE maps.polygons SET (
   autovacuum_analyze_scale_factor = 0.01
 );
 ALTER TABLE maps.polygons ALTER COLUMN source_id SET STATISTICS 1000;
+
+COMMENT ON COLUMN maps.polygons.source_color IS
+  'Fill color as published by the map''s author';
+COMMENT ON COLUMN maps.polygons.source_pattern IS
+  'Fill pattern as published, as a symbol id (fgdc:670)';
 
 GRANT USAGE ON SCHEMA maps TO web_admin;
 GRANT SELECT ON TABLE maps.sources TO web_admin;
