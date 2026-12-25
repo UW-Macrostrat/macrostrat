@@ -147,8 +147,8 @@ CREATE TABLE maps.lines (
     scale maps.map_scale NOT NULL,
     location_certainty text REFERENCES maps.location_certainty(id),
     uncertain boolean,
-    location_confidence_m numeric
-      CONSTRAINT lines_location_confidence_positive CHECK (location_confidence_m > 0),
+    uncertainty_width numeric
+      CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
     CONSTRAINT lines_pkey PRIMARY KEY (line_id)
 );
@@ -164,8 +164,8 @@ COMMENT ON COLUMN maps.lines.location_certainty IS
   'As the source states it; null where it does not say';
 COMMENT ON COLUMN maps.lines.uncertain IS
   'The source marks the line uncertain, often without saying how; null where it does not say';
-COMMENT ON COLUMN maps.lines.location_confidence_m IS
-  'Positional accuracy in metres, where the source gives one';
+COMMENT ON COLUMN maps.lines.uncertainty_width IS
+  'Full width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
 
 /** TODO: make this sequence a bit more generic */
