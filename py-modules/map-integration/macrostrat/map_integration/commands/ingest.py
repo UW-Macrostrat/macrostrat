@@ -28,7 +28,7 @@ from macrostrat.map_utils.slugs import check_slug, staging_table, table_prefix
 from ..database import get_database
 from ..errors import IngestError
 from ..package.load import ConflictAction
-from ..utils.ingestion_utils import map_t_b_standard
+from ..utils.ingestion_utils import clean_field_names, map_t_b_standard
 from .geodatabase import (
     apply_domains_to_fields,
     get_compressed_layers,
@@ -732,6 +732,7 @@ def ingest_map(
                 continue
             df["geometry"] = df["geometry"].apply(strip_z)
             df = df.dropna(axis=1, how="all")
+            df.columns = clean_field_names(df.columns)
 
             for i, chunk in enumerate(chunker(df, chunksize)):
                 chunk.to_postgis(
