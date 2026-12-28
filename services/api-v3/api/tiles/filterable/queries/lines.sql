@@ -17,7 +17,7 @@ SELECT
   coalesce(l.direction, '') AS direction,
   coalesce(l.type, '') AS "type",
   tile_layers.tile_geom(z.geom, :envelope) AS geom,
-  s.lines_oriented oriented
+  tile_layers.decoration_side(s.line_direction) AS side
 FROM mvt_features z
 LEFT JOIN maps.lines l
   ON z.line_id = l.line_id

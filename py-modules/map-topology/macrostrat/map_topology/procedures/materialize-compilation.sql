@@ -12,17 +12,27 @@
    to its members. */
 UPDATE maps.sources SET is_finalized = true WHERE source_id = :compilation_id;
 
-/* Tiles read line orientation off the content holder, which is now this. Only
-   a claim every member with lines makes is carried over. */
-UPDATE maps.sources s SET lines_oriented = o.oriented
+/* Tiles read line direction off the content holder, which is now this. Copied lines
+   don't say which member they came from, so it is known only where all agree. */
+UPDATE maps.sources s SET line_direction = d.line_direction
 FROM (
-  SELECT bool_and(ms.lines_oriented) AS oriented
-  FROM map_bounds.compilation_member cm
-  CROSS JOIN LATERAL map_bounds.content_of(cm.member_id) c
-  JOIN maps.sources ms ON ms.source_id = c.source_id
-  WHERE cm.compilation_id = :compilation_id
-    AND EXISTS (SELECT 1 FROM maps.lines l WHERE l.source_id = c.source_id)
-) o
+  SELECT CASE
+    WHEN count(DISTINCT m.direction) = 1 THEN min(m.direction)
+    WHEN bool_or(m.direction = 'unreliable')
+      OR count(DISTINCT m.direction) FILTER (WHERE m.direction <> 'unknown') > 1
+      THEN 'unreliable'
+    ELSE 'unknown'
+  END AS line_direction
+  FROM (
+    SELECT coalesce(nullif(ms.line_direction, 'unknown'), cs.line_direction) AS direction
+    FROM map_bounds.compilation_member cm
+    JOIN maps.sources ms ON ms.source_id = cm.member_id
+    CROSS JOIN LATERAL map_bounds.content_of(cm.member_id) c
+    JOIN maps.sources cs ON cs.source_id = c.source_id
+    WHERE cm.compilation_id = :compilation_id
+      AND EXISTS (SELECT 1 FROM maps.lines l WHERE l.source_id = c.source_id)
+  ) m
+) d
 WHERE s.source_id = :compilation_id;
 
 INSERT INTO map_bounds.compilation (source_id, member_hash)

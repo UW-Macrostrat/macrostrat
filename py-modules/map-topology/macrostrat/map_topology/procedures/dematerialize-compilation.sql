@@ -21,7 +21,7 @@ DELETE FROM maps.polygons WHERE source_id = :compilation_id;
 -- Lines cannot prove they are a cache; the polygon check above vouches for them.
 DELETE FROM maps.lines WHERE source_id = :compilation_id;
 
-UPDATE maps.sources SET is_finalized = false, lines_oriented = NULL
+UPDATE maps.sources SET is_finalized = false, line_direction = 'unknown'
 WHERE source_id = :compilation_id;
 
 /* Back to virtual: no polygons, so no cache to stamp. */

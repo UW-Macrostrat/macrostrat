@@ -186,7 +186,7 @@ BEGIN
            coalesce(l.name, '') AS name,
            coalesce(l.direction, '') AS direction,
            coalesce(l.type, '') AS "type",
-           sources.lines_oriented oriented,
+           tile_layers.decoration_side(sources.line_direction) AS side,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 LEFT JOIN maps.lines l
@@ -324,7 +324,7 @@ BEGIN
            coalesce(q.name, '') AS name,
            coalesce(q.direction, '') AS direction,
            coalesce(q.type, '') AS "type",
-           sources.lines_oriented oriented,
+           tile_layers.decoration_side(sources.line_direction) AS side,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 LEFT JOIN tile_layers.line_data q
@@ -343,6 +343,13 @@ BEGIN
 
 END;
 $$ LANGUAGE plpgsql IMMUTABLE;
+
+/** The side of a line its one-sided decorations go on, in its digitizing direction.
+  Null, and so left out of the tile, where the map's direction can't be relied on. */
+CREATE OR REPLACE FUNCTION tile_layers.decoration_side(line_direction text)
+RETURNS text AS $$
+SELECT CASE line_direction WHEN 'right-hand' THEN 'right' WHEN 'left-hand' THEN 'left' END;
+$$ LANGUAGE sql IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION tile_layers.tile_geom(
   geom geometry,

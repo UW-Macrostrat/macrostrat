@@ -73,6 +73,9 @@ CREATE TABLE maps.sources (
   feature_url_template text
     CONSTRAINT sources_feature_url_template_has_orig_id
     CHECK (strpos(feature_url_template, '{orig_id}') > 0),
+  line_direction text NOT NULL DEFAULT 'unknown'
+    CONSTRAINT sources_line_direction_valid
+    CHECK (line_direction IN ('unknown', 'unreliable', 'left-hand', 'right-hand')),
   CONSTRAINT sources_not_self_superseding CHECK (superseded_by <> source_id),
   -- Kebab-case; table names derive from it with underscores (map_utils.slugs)
   CONSTRAINT sources_slug_kebab CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
@@ -81,6 +84,10 @@ CREATE TABLE maps.sources (
 CREATE INDEX sources_superseded_by_idx ON maps.sources USING btree (superseded_by);
 
 COMMENT ON COLUMN maps.sources.slug IS 'Unique identifier for each Macrostrat source';
+
+COMMENT ON COLUMN maps.sources.line_direction IS
+  'Side of its lines, relative to digitizing direction, that one-sided decorations '
+  '(thrust teeth) fall on; unreliable where the map is inconsistent';
 
 COMMENT ON COLUMN maps.sources.is_served IS
   'Whether this source may be requested by name (tiles, API). A source that is '
@@ -652,14 +659,10 @@ CREATE TABLE maps.source_symbology (
   state text NOT NULL,
   PRIMARY KEY (source_id, capability),
   CONSTRAINT source_symbology_state_valid CHECK (
-    (capability = 'line_direction' AND state IN ('right_hand', 'left_hand', 'unreliable'))
-    OR (capability IN ('location_certainty', 'source_color', 'pattern')
-        AND state IN ('populated', 'validated'))
+    capability IN ('location_certainty', 'source_color', 'pattern')
+    AND state IN ('populated', 'validated')
   )
 );
-
-COMMENT ON COLUMN maps.source_symbology.state IS
-  'line_direction: the side decorations fall on, relative to digitizing direction';
 
 COMMENT ON TABLE maps.source_operations IS 'Tracks management operations for Macrostrat maps';
 
