@@ -73,6 +73,9 @@ CREATE TABLE maps.sources (
   feature_url_template text
     CONSTRAINT sources_feature_url_template_has_orig_id
     CHECK (strpos(feature_url_template, '{orig_id}') > 0),
+  line_direction text NOT NULL DEFAULT 'unknown'
+    CONSTRAINT sources_line_direction_valid
+    CHECK (line_direction IN ('unknown', 'unreliable', 'left-hand', 'right-hand')),
   CONSTRAINT sources_not_self_superseding CHECK (superseded_by <> source_id),
   -- Kebab-case; table names derive from it with underscores (map_utils.slugs)
   CONSTRAINT sources_slug_kebab CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
@@ -81,6 +84,10 @@ CREATE TABLE maps.sources (
 CREATE INDEX sources_superseded_by_idx ON maps.sources USING btree (superseded_by);
 
 COMMENT ON COLUMN maps.sources.slug IS 'Unique identifier for each Macrostrat source';
+
+COMMENT ON COLUMN maps.sources.line_direction IS
+  'Side of its lines, relative to digitizing direction, that one-sided decorations '
+  '(thrust teeth) fall on; unreliable where the map is inconsistent';
 
 COMMENT ON COLUMN maps.sources.is_served IS
   'Whether this source may be requested by name (tiles, API). A source that is '
@@ -118,6 +125,19 @@ CREATE SEQUENCE maps.line_ids
     NO MAXVALUE
     CACHE 1;
 
+/** How well a line's position is known; sets the stroke of an exposed line. */
+CREATE TABLE maps.location_certainty (
+  id text PRIMARY KEY,
+  rank integer NOT NULL UNIQUE,
+  description text NOT NULL
+);
+
+INSERT INTO maps.location_certainty (id, rank, description) VALUES
+  ('accurate', 0, 'Located where drawn; a solid line.'),
+  ('approximate', 1, 'Approximately located; long dashes.'),
+  ('inferred', 2, 'Inferred; short dashes.')
+ON CONFLICT (id) DO NOTHING;
+
 /** One table for every scale; see `maps.polygons` below for the design. */
 CREATE TABLE maps.lines (
     line_id integer DEFAULT nextval('maps.line_ids'::regclass) NOT NULL,
@@ -131,6 +151,12 @@ CREATE TABLE maps.lines (
     type character varying(100),
     direction character varying(40),
     scale maps.map_scale NOT NULL,
+    -- Columns added to deal with line uncertainty
+    location_certainty text REFERENCES maps.location_certainty(id),
+    covered boolean,
+    questionable boolean,
+    uncertainty_width numeric
+    CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
     CONSTRAINT lines_pkey PRIMARY KEY (line_id)
 );
@@ -141,6 +167,14 @@ ALTER TABLE maps.lines SET (
   autovacuum_analyze_scale_factor = 0.01
 );
 ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
+
+COMMENT ON COLUMN maps.lines.location_certainty IS 'Accuracy of the line''s position';
+COMMENT ON COLUMN maps.lines.covered IS
+  'Concealed by younger material or water';
+COMMENT ON COLUMN maps.lines.questionable IS
+  'Whether the line is known to be questionable';
+COMMENT ON COLUMN maps.lines.uncertainty_width IS
+  'Width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
 
 /** TODO: make this sequence a bit more generic */
@@ -166,6 +200,9 @@ CREATE TABLE maps.legend (
     best_age_bottom numeric,
     best_age_top numeric,
     color text,
+    source_color text
+      CONSTRAINT legend_source_color_hex CHECK (source_color ~ '^#[0-9a-f]{6}$'),
+    source_pattern text,
     unit_ids integer[],
     concept_ids integer[],
     strat_name_ids integer[],
@@ -186,11 +223,23 @@ CREATE TABLE maps.legend (
 -- Not sure if this is necessary, but it seems like a good idea to link the sequence to the table column
 ALTER SEQUENCE maps.legend_legend_id_seq OWNED BY maps.legend.legend_id;
 
+COMMENT ON COLUMN maps.legend.color IS
+  'Display color derived from the unit''s age';
+-- Published fills don't define a unit: keying on them would change existing legend_ids.
+COMMENT ON COLUMN maps.legend.source_color IS
+  'The fill color published in the original map, where all of the unit''s polygons agree';
+COMMENT ON COLUMN maps.legend.source_pattern IS
+  'The published fill pattern (fgdc:670), where all of the unit''s polygons agree';
+
 CREATE TABLE maps.legend_liths (
     legend_id integer NOT NULL,
     lith_id integer NOT NULL,
-    basis_col text NOT NULL
+    basis_col text NOT NULL,
+    proportion text REFERENCES macrostrat.lith_proportion(id)
 );
+
+COMMENT ON COLUMN maps.legend_liths.proportion IS
+  'Share of the unit this lithology makes up; null where the legend does not say';
 
 CREATE SEQUENCE maps.map_ids
     START WITH 1
@@ -199,10 +248,10 @@ CREATE SEQUENCE maps.map_ids
     NO MAXVALUE
     CACHE 1;
 
-/** Every mapped polygon, at every scale, in one table.
+/** Every mapped polygon, at every scale.
 
-  `scale` is a real cartographic property that nearly every query filters on,
-  and it stays that way; it is simply no longer the physical layout. The table
+  `scale` is a cartographic property that nearly every query filters on but is
+  no longer the physical layout. The table
   was `PARTITION BY LIST (scale)` until the `maps-polygons-flat` migration, which
   cost it a primary key on `map_id` (a partition key must be in every unique
   constraint) and so any foreign key to a polygon. The pruning partitioning
@@ -227,6 +276,9 @@ CREATE TABLE maps.polygons (
     b_interval integer,
     geom public.geometry(Geometry,4326) NOT NULL,
     scale maps.map_scale NOT NULL,
+    source_color text
+      CONSTRAINT polygons_source_color_hex CHECK (source_color ~ '^#[0-9a-f]{6}$'),
+    source_pattern text,
     CONSTRAINT maps_polygons_geom_check CHECK (maps.polygons_geom_is_valid(geom)),
     CONSTRAINT maps_polygons_pkey PRIMARY KEY (map_id)
 );
@@ -242,6 +294,11 @@ ALTER TABLE maps.polygons SET (
   autovacuum_analyze_scale_factor = 0.01
 );
 ALTER TABLE maps.polygons ALTER COLUMN source_id SET STATISTICS 1000;
+
+COMMENT ON COLUMN maps.polygons.source_color IS
+  'Fill color as published by the map''s author';
+COMMENT ON COLUMN maps.polygons.source_pattern IS
+  'Fill pattern as published, as a symbol id (fgdc:670)';
 
 GRANT USAGE ON SCHEMA maps TO web_admin;
 GRANT SELECT ON TABLE maps.sources TO web_admin;
