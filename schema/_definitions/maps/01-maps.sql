@@ -170,11 +170,11 @@ ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
 
 COMMENT ON COLUMN maps.lines.location_certainty IS 'Accuracy of the line''s position';
 COMMENT ON COLUMN maps.lines.covered IS
-  'Concealed by younger material or water, however well located';
+  'Concealed by younger material or water';
 COMMENT ON COLUMN maps.lines.questionable IS
-  'Whether the line is known to be questionable, usually drawn with question marks; separate from location certainty';
+  'Whether the line is known to be questionable';
 COMMENT ON COLUMN maps.lines.uncertainty_width IS
-  'Full width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
+  'Width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
 
 /** TODO: make this sequence a bit more generic */
@@ -224,10 +224,10 @@ CREATE TABLE maps.legend (
 ALTER SEQUENCE maps.legend_legend_id_seq OWNED BY maps.legend.legend_id;
 
 COMMENT ON COLUMN maps.legend.color IS
-  'Display color derived from the unit''s age; see source_color for the published one';
+  'Display color derived from the unit''s age';
 -- Published fills don't define a unit: keying on them would change existing legend_ids.
 COMMENT ON COLUMN maps.legend.source_color IS
-  'The published fill color, where all of the unit''s polygons agree';
+  'The fill color published in the original map, where all of the unit''s polygons agree';
 COMMENT ON COLUMN maps.legend.source_pattern IS
   'The published fill pattern (fgdc:670), where all of the unit''s polygons agree';
 
@@ -248,10 +248,10 @@ CREATE SEQUENCE maps.map_ids
     NO MAXVALUE
     CACHE 1;
 
-/** Every mapped polygon, at every scale, in one table.
+/** Every mapped polygon, at every scale.
 
-  `scale` is a real cartographic property that nearly every query filters on,
-  and it stays that way; it is simply no longer the physical layout. The table
+  `scale` is a cartographic property that nearly every query filters on but is
+  no longer the physical layout. The table
   was `PARTITION BY LIST (scale)` until the `maps-polygons-flat` migration, which
   cost it a primary key on `map_id` (a partition key must be in every unique
   constraint) and so any foreign key to a polygon. The pruning partitioning
