@@ -147,7 +147,7 @@ CREATE TABLE maps.lines (
     -- Columns added to deal with line uncertainty
     location_certainty text REFERENCES maps.location_certainty(id),
     covered boolean,
-    uncertain boolean,
+    questionable boolean,
     uncertainty_width numeric
     CONSTRAINT lines_uncertainty_width_positive CHECK (uncertainty_width > 0),
     CONSTRAINT maps_lines_geom_check CHECK (maps.lines_geom_is_valid(geom)),
@@ -164,8 +164,8 @@ ALTER TABLE maps.lines ALTER COLUMN source_id SET STATISTICS 1000;
 COMMENT ON COLUMN maps.lines.location_certainty IS 'Accuracy of the line''s position';
 COMMENT ON COLUMN maps.lines.covered IS
   'Concealed by younger material or water, however well located';
-COMMENT ON COLUMN maps.lines.uncertain IS
-  'Whether the line is known to be uncertain, usually drawn with question marks; separate from location certainty';
+COMMENT ON COLUMN maps.lines.questionable IS
+  'Whether the line is known to be questionable, usually drawn with question marks; separate from location certainty';
 COMMENT ON COLUMN maps.lines.uncertainty_width IS
   'Full width in meters of the zone the line may lie in (twice the GeMS half-width); null where unknown';
 SET default_table_access_method = heap;
