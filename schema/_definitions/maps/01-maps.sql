@@ -652,18 +652,6 @@ create table maps.point_type (
     description text
 );
 
-/** Which symbology a map's data supports; no row means unknown or absent. */
-CREATE TABLE maps.source_symbology (
-  source_id integer NOT NULL REFERENCES maps.sources(source_id) ON DELETE CASCADE,
-  capability text NOT NULL,
-  state text NOT NULL,
-  PRIMARY KEY (source_id, capability),
-  CONSTRAINT source_symbology_state_valid CHECK (
-    capability IN ('location_certainty', 'source_color', 'pattern')
-    AND state IN ('populated', 'validated')
-  )
-);
-
 COMMENT ON TABLE maps.source_operations IS 'Tracks management operations for Macrostrat maps';
 
 CREATE SEQUENCE maps.source_operations_id_seq
