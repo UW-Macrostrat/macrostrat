@@ -135,14 +135,10 @@ BEGIN
            z.name,
            z.direction,
            z."type",
-           -- A mosaic's member can state its own direction, else it has the mosaic's
-           tile_layers.decoration_side(
-             coalesce(nullif(requested.line_direction, 'unknown'), sources.line_direction)
-           ) AS side,
+           sources.lines_oriented oriented,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 JOIN maps.sources ON z.source_id = sources.source_id
-                JOIN maps.sources requested ON requested.source_id = _source_id
          --WHERE ST_Length(geom) > tolerance
        )
   SELECT
