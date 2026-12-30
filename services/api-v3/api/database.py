@@ -6,6 +6,8 @@
 # On the bottom you will find the methods that do not use this method
 #
 import datetime
+import json
+from contextlib import asynccontextmanager
 from os import environ
 from typing import Annotated, Iterator, Literal, Type
 
@@ -63,6 +65,10 @@ _POOL_KWARGS = dict(
 )
 
 
+#: Postgres roles a transaction may assume for a caller (`schema/core/0000-roles.sql`).
+WEB_ROLES = frozenset({"web_anon", "web_user", "web_authorized", "web_admin"})
+
+
 class AppDatabase:
     """Application-scoped async + sync connection pool manager, one per process.
 
@@ -97,6 +103,31 @@ class AppDatabase:
     def async_connection(self):
         """A transactional ``AsyncConnection`` context manager (``engine.begin()``)."""
         return self.async_engine.begin()
+
+    @asynccontextmanager
+    async def as_caller(self, sub: str | None = None, role: str | None = None):
+        """A transaction run as the caller's web role, as PostgREST runs one.
+
+        Row-level security then decides what the caller can read. Role and claims
+        last for the transaction only, so the pooled connection returns as it was.
+        Without a caller the transaction is anonymous and sees public rows.
+        """
+        claims = {}
+        if sub is None:
+            role = "web_anon"
+        else:
+            if role not in WEB_ROLES:
+                role = "web_user"
+            claims = {"sub": sub, "role": role}
+        async with self.async_engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "SELECT set_config('role', :role, true),"
+                    " set_config('request.jwt.claims', :claims, true)"
+                ),
+                {"role": role, "claims": json.dumps(claims)},
+            )
+            yield conn
 
     # --- sync accessors ---
     @property

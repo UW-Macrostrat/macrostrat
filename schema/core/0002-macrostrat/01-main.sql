@@ -438,6 +438,8 @@ CREATE TABLE macrostrat.projects (
     timescale_id integer NOT NULL,
     is_composite boolean DEFAULT false,
     slug text NOT NULL,
+    -- Visible to its members only; see 0002-macrostrat_visibility.sql
+    is_private boolean NOT NULL DEFAULT false,
     CONSTRAINT idx_44157270_primary PRIMARY KEY (id),
     CONSTRAINT projects_slug_key UNIQUE (slug)
 );

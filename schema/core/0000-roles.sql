@@ -56,6 +56,13 @@ GRANT web_user TO postgrest;
 GRANT web_authorized TO postgrest;
 GRANT web_admin TO postgrest;
 
+-- API v3 connects as the owner and assumes a web role per transaction, so
+-- row-level security sees its caller as it sees PostgREST's.
+GRANT web_anon TO macrostrat;
+GRANT web_user TO macrostrat;
+GRANT web_authorized TO macrostrat;
+GRANT web_admin TO macrostrat;
+
 -- The tiers nest: each inherits everything granted to the one below it.
 GRANT web_anon TO web_user;
 GRANT web_user TO web_authorized;
