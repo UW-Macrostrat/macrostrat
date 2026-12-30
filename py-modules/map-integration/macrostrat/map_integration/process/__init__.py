@@ -535,8 +535,15 @@ def set_finalized(map: MapInfo):
     Set a map source as finalized
     """
     db = get_database()
+    # An undated map that is already finalized stays undated: its date is unknown.
     db.run_query(
-        "UPDATE maps.sources SET is_finalized = TRUE WHERE source_id = :map_id",
+        """
+        UPDATE maps.sources
+        SET is_finalized = true,
+            date_finalized = coalesce(date_finalized, now())
+        WHERE source_id = :map_id
+          AND is_finalized IS NOT TRUE
+        """,
         dict(map_id=map.id),
     )
     db.session.commit()
