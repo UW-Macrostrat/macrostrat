@@ -44,7 +44,7 @@ ALTER TABLE ONLY macrostrat.sections ALTER COLUMN id SET DEFAULT nextval('macros
 
 ALTER TABLE ONLY macrostrat.strat_names ALTER COLUMN id SET DEFAULT nextval('macrostrat.strat_names_new_id_seq'::regclass);
 
-ALTER TABLE ONLY macrostrat.strat_names_meta ALTER COLUMN concept_id SET DEFAULT nextval('macrostrat.strat_names_meta_concept_id_seq'::regclass);
+ALTER TABLE ONLY macrostrat.strat_concepts ALTER COLUMN concept_id SET DEFAULT nextval('macrostrat.strat_names_meta_concept_id_seq'::regclass);
 
 ALTER TABLE ONLY macrostrat.structure_atts ALTER COLUMN id SET DEFAULT nextval('macrostrat.structure_atts_id_seq'::regclass);
 
