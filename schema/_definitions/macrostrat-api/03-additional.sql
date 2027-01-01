@@ -418,7 +418,7 @@ CREATE VIEW macrostrat_api.strat_concepts_with_names AS
     string_agg((s.id)::text, ','::text) AS strat_ids,
     string_agg((s.strat_name)::text, ','::text) AS strat_names,
     string_agg((s.rank)::text, ','::text) AS strat_ranks
-   FROM (macrostrat.strat_concepts m
+   FROM (macrostrat.rock_concepts m
      LEFT JOIN macrostrat.strat_names s ON ((m.concept_id = s.concept_id)))
   GROUP BY m.concept_id;
 
@@ -477,7 +477,7 @@ CREATE VIEW macrostrat_api.strat_concepts_test AS
     m.ref_id,
     string_agg((s.id)::text, ','::text) AS strat_ids,
     string_agg((s.strat_name)::text, ','::text) AS strat_names
-   FROM (macrostrat.strat_concepts m
+   FROM (macrostrat.rock_concepts m
      LEFT JOIN macrostrat.strat_names s ON ((m.concept_id = s.concept_id)))
   GROUP BY m.concept_id;
 

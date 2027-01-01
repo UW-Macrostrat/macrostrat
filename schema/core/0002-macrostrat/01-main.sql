@@ -1718,9 +1718,9 @@ CREATE TABLE macrostrat.strat_name_footprints (
     best_b_age numeric
 );
 
-/** Concepts: bodies of rock, each as one lexicon records it.
+/** Named bodies of rock, each as one lexicon records it.
   `lexicons.sql` adds the reference to `lexicons` and the `strat_names_meta` view. */
-CREATE TABLE macrostrat.strat_concepts (
+CREATE TABLE macrostrat.rock_concepts (
   concept_id integer NOT NULL,
   /** Superseded by `source_id`; still served by API v2. */
   orig_id integer NOT NULL DEFAULT 0,
@@ -1742,10 +1742,10 @@ CREATE TABLE macrostrat.strat_concepts (
   CONSTRAINT idx_44157324_primary PRIMARY KEY (concept_id),
   CONSTRAINT strat_names_meta_interval_fk
     FOREIGN KEY (interval_id) REFERENCES macrostrat.intervals(id),
-  CONSTRAINT strat_concepts_source_key UNIQUE (lexicon_id, source_id),
-  CONSTRAINT strat_concepts_defers_to_fk
-    FOREIGN KEY (defers_to) REFERENCES macrostrat.strat_concepts(concept_id),
-  CONSTRAINT strat_concepts_defers_to_other CHECK (defers_to != concept_id)
+  CONSTRAINT rock_concepts_source_key UNIQUE (lexicon_id, source_id),
+  CONSTRAINT rock_concepts_defers_to_fk
+    FOREIGN KEY (defers_to) REFERENCES macrostrat.rock_concepts(concept_id),
+  CONSTRAINT rock_concepts_defers_to_other CHECK (defers_to != concept_id)
 );
 
 
@@ -1756,14 +1756,14 @@ CREATE SEQUENCE macrostrat.strat_names_meta_concept_id_seq
   NO MINVALUE
   NO MAXVALUE
   CACHE 1;
-ALTER SEQUENCE macrostrat.strat_names_meta_concept_id_seq OWNED BY macrostrat.strat_concepts.concept_id;
+ALTER SEQUENCE macrostrat.strat_names_meta_concept_id_seq OWNED BY macrostrat.rock_concepts.concept_id;
 
 /** Constraints that need validation */
-ALTER TABLE macrostrat.strat_concepts ADD CONSTRAINT strat_names_meta_b_int_fk
+ALTER TABLE macrostrat.rock_concepts ADD CONSTRAINT strat_names_meta_b_int_fk
     FOREIGN KEY (b_int) REFERENCES macrostrat.intervals(id) NOT VALID;
-ALTER TABLE macrostrat.strat_concepts ADD CONSTRAINT strat_names_meta_t_int_fk
+ALTER TABLE macrostrat.rock_concepts ADD CONSTRAINT strat_names_meta_t_int_fk
     FOREIGN KEY (t_int) REFERENCES macrostrat.intervals(id) NOT VALID;
-ALTER TABLE macrostrat.strat_concepts ADD CONSTRAINT strat_names_meta_refs_fk
+ALTER TABLE macrostrat.rock_concepts ADD CONSTRAINT strat_names_meta_refs_fk
   FOREIGN KEY (ref_id) REFERENCES macrostrat.refs(id);
 
 CREATE TABLE macrostrat.strat_names (
@@ -1792,7 +1792,7 @@ ALTER SEQUENCE macrostrat.strat_names_id_seq OWNED BY macrostrat.strat_names.id;
 -- TODO: Validate this constraint
 ALTER TABLE macrostrat.strat_names
   ADD CONSTRAINT strat_names_strat_names_meta_fk
-  FOREIGN KEY (concept_id) REFERENCES macrostrat.strat_concepts(concept_id)
+  FOREIGN KEY (concept_id) REFERENCES macrostrat.rock_concepts(concept_id)
   ON DELETE CASCADE;
 
 

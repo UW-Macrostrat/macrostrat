@@ -247,11 +247,11 @@ CREATE INDEX idx_44157318_mbr_id ON macrostrat.strat_names_lookup USING btree (m
 CREATE INDEX idx_44157318_sgp_id ON macrostrat.strat_names_lookup USING btree (sgp_id);
 
 -- Streamline and rename
-CREATE INDEX strat_names_meta_interval_id_idx1 ON macrostrat.strat_concepts USING btree (interval_id);
-CREATE INDEX strat_names_meta_b_int_idx1 ON macrostrat.strat_concepts USING btree (b_int);
-CREATE INDEX strat_names_meta_ref_id_idx1 ON macrostrat.strat_concepts USING btree (ref_id);
-CREATE INDEX strat_names_meta_t_int_idx1 ON macrostrat.strat_concepts USING btree (t_int);
-CREATE INDEX strat_concepts_defers_to_idx ON macrostrat.strat_concepts USING btree (defers_to);
+CREATE INDEX strat_names_meta_interval_id_idx1 ON macrostrat.rock_concepts USING btree (interval_id);
+CREATE INDEX strat_names_meta_b_int_idx1 ON macrostrat.rock_concepts USING btree (b_int);
+CREATE INDEX strat_names_meta_ref_id_idx1 ON macrostrat.rock_concepts USING btree (ref_id);
+CREATE INDEX strat_names_meta_t_int_idx1 ON macrostrat.rock_concepts USING btree (t_int);
+CREATE INDEX rock_concepts_defers_to_idx ON macrostrat.rock_concepts USING btree (defers_to);
 
 
 CREATE UNIQUE INDEX idx_44157331_strat_name_id ON macrostrat.strat_names_places USING btree (strat_name_id, place_id);

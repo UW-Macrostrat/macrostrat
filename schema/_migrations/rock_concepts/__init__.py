@@ -1,4 +1,4 @@
-"""Rename `strat_names_meta` to `strat_concepts` and give each concept a lexicon."""
+"""Rename `strat_names_meta` to `rock_concepts` and give each concept a lexicon."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def _concepts_table_exists(db: Database) -> bool:
     return db.run_query(
         """
         SELECT coalesce(
-          to_regclass('macrostrat.strat_concepts'),
+          to_regclass('macrostrat.rock_concepts'),
           to_regclass('macrostrat.strat_names_meta')
         ) IS NOT NULL
         """
@@ -27,18 +27,18 @@ def _every_concept_has_a_lexicon(db: Database) -> bool:
         """
         SELECT EXISTS (
           SELECT 1 FROM pg_attribute
-          WHERE attrelid = to_regclass('macrostrat.strat_concepts')
+          WHERE attrelid = to_regclass('macrostrat.rock_concepts')
             AND attname = 'lexicon_id' AND attnotnull
         )
         """
     ).scalar()
 
 
-class StratConceptsMigration(Migration):
-    name = "strat-concepts"
+class RockConceptsMigration(Migration):
+    name = "rock-concepts"
     subsystem = "lexicons"
     description = """
-    Rename `macrostrat.strat_names_meta` to `strat_concepts`, leave a view under
+    Rename `macrostrat.strat_names_meta` to `rock_concepts`, leave a view under
     the old name, and record which lexicon each concept comes from.
 
     Run before `schema apply`: a plan reads the rename as a dropped table.
