@@ -62,9 +62,12 @@ map_content AS MATERIALIZED (
     c.source_id AS content_id,
     c.footprint,
     cs.scale AS content_scale,
-    cs.lines_oriented
+    -- A mosaic's member can have its own flag, else it takes the mosaic's
+    coalesce(ms.lines_oriented, cs.lines_oriented) AS lines_oriented
   FROM map_bounds b
   CROSS JOIN LATERAL map_bounds.content_of(b.source_id) c
+  JOIN maps.sources ms
+    ON ms.source_id = b.source_id
   JOIN maps.sources cs
     ON cs.source_id = c.source_id
    AND cs.scale = ANY(enum_range(NULL::maps.map_scale)::text[])

@@ -135,10 +135,12 @@ BEGIN
            z.name,
            z.direction,
            z."type",
-           sources.lines_oriented oriented,
+           -- A mosaic's member can have its own flag, else it takes the mosaic's
+           coalesce(requested.lines_oriented, sources.lines_oriented) AS oriented,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 JOIN maps.sources ON z.source_id = sources.source_id
+                JOIN maps.sources requested ON requested.source_id = _source_id
          --WHERE ST_Length(geom) > tolerance
        )
   SELECT

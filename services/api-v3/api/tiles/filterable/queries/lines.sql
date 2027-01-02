@@ -17,7 +17,8 @@ SELECT
   coalesce(l.direction, '') AS direction,
   coalesce(l.type, '') AS "type",
   tile_layers.tile_geom(z.geom, :envelope) AS geom,
-  s.lines_oriented oriented
+  -- `carto.lines` keeps its own geometry, which isn't held to the right-hand rule
+  CASE WHEN :oriented_lines THEN s.lines_oriented END AS oriented
 FROM mvt_features z
 LEFT JOIN maps.lines l
   ON z.line_id = l.line_id
