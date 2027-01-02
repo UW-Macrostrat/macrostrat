@@ -1,3 +1,3 @@
 -- @subsystem: macrostrat-api
--- @depends-on: macrostrat, maps, map-topology
+-- @depends-on: macrostrat, lexicons, maps, map-topology
 -- @environments: all

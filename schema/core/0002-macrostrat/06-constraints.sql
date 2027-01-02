@@ -4,7 +4,7 @@ ALTER TABLE macrostrat.col_areas
 
 ALTER TABLE macrostrat.concepts_places
   ADD CONSTRAINT concepts_places_places_fk FOREIGN KEY (place_id) REFERENCES macrostrat.places(place_id) ON DELETE CASCADE,
-  ADD CONSTRAINT concepts_places_concepts_fk FOREIGN KEY (concept_id) REFERENCES macrostrat.strat_names_meta(concept_id) ON DELETE CASCADE;
+  ADD CONSTRAINT concepts_places_concepts_fk FOREIGN KEY (concept_id) REFERENCES macrostrat.rock_concepts(concept_id) ON DELETE CASCADE;
 
 ALTER TABLE macrostrat.projects
   ADD CONSTRAINT projects_timescale_fk FOREIGN KEY (timescale_id) REFERENCES macrostrat.timescales(id) ON DELETE CASCADE;
