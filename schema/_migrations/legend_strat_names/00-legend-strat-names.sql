@@ -1,6 +1,6 @@
 /* Move stratigraphic-name matches onto legend grain, and leave
    `maps.map_strat_names` as a view under its old name.
-   Rationale: `Feature areas/Data management/Map geologic name matching`. */
+   Rationale: `Feature areas/Maps/Ingestion/Map geologic name matching`. */
 
 /* Clear a run that failed partway. `map_strat_names` still being a table means
    the switchover did not complete, so anything under these names is debris. */

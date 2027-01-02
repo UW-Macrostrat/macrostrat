@@ -3,8 +3,9 @@
 Anyone with an ORCID iD can sign in and become `web_user`, so that tier (and
 the anonymous one beneath it) must confer no write of record. Edits belong to
 `web_admin`; a user's own saved locations are the one exception, and those are
-guarded by ownership, not by role. See `Feature areas/Authentication and
-authorization.md` in the workbench.
+guarded by ownership, not by role. See
+`Feature areas/Infrastructure/Authentication and authorization.md` in the
+workbench.
 """
 
 from macrostrat.database import Database

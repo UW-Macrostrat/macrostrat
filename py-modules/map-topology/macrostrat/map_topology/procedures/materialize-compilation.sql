@@ -12,16 +12,23 @@
    to its members. */
 UPDATE maps.sources SET is_finalized = true WHERE source_id = :compilation_id;
 
-/* Tiles read line orientation off the content holder, which is now this. Only
-   a claim every member with lines makes is carried over. */
+/* Tiles read line orientation off the content holder, which is now this. Copied
+   lines don't say which member they came from, so all must follow the rule. */
 UPDATE maps.sources s SET lines_oriented = o.oriented
 FROM (
-  SELECT bool_and(ms.lines_oriented) AS oriented
-  FROM map_bounds.compilation_member cm
-  CROSS JOIN LATERAL map_bounds.content_of(cm.member_id) c
-  JOIN maps.sources ms ON ms.source_id = c.source_id
-  WHERE cm.compilation_id = :compilation_id
-    AND EXISTS (SELECT 1 FROM maps.lines l WHERE l.source_id = c.source_id)
+  SELECT CASE
+    WHEN bool_or(NOT m.oriented) THEN false
+    WHEN bool_and(m.oriented IS NOT NULL) THEN true
+  END AS oriented
+  FROM (
+    SELECT coalesce(ms.lines_oriented, cs.lines_oriented) AS oriented
+    FROM map_bounds.compilation_member cm
+    JOIN maps.sources ms ON ms.source_id = cm.member_id
+    CROSS JOIN LATERAL map_bounds.content_of(cm.member_id) c
+    JOIN maps.sources cs ON cs.source_id = c.source_id
+    WHERE cm.compilation_id = :compilation_id
+      AND EXISTS (SELECT 1 FROM maps.lines l WHERE l.source_id = c.source_id)
+  ) m
 ) o
 WHERE s.source_id = :compilation_id;
 

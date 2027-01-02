@@ -1,6 +1,6 @@
 """Carry a database over to the string-keyed `macrostrat_auth.role`.
 
-See `Feature areas/Authentication and authorization.md` in the workbench.
+See `Feature areas/Infrastructure/Authentication and authorization.md` in the workbench.
 """
 
 from macrostrat.schema_management import Migration, column_type_is, exists, has_columns

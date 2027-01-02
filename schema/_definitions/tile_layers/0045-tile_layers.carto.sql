@@ -186,7 +186,6 @@ BEGIN
            coalesce(l.name, '') AS name,
            coalesce(l.direction, '') AS direction,
            coalesce(l.type, '') AS "type",
-           sources.lines_oriented oriented,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 LEFT JOIN maps.lines l
@@ -324,7 +323,6 @@ BEGIN
            coalesce(q.name, '') AS name,
            coalesce(q.direction, '') AS direction,
            coalesce(q.type, '') AS "type",
-           sources.lines_oriented oriented,
            tile_layers.tile_geom(z.geom, mercator_bbox) AS geom
          FROM mvt_features z
                 LEFT JOIN tile_layers.line_data q

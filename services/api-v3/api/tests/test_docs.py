@@ -35,3 +35,11 @@ def test_redoc_fallback():
     res = client.get("/redoc")
     assert res.status_code == 200
     assert "openapi.json" in res.text
+
+
+def test_spec_says_in_development():
+    from api.app import app as api_app
+
+    info = api_app.openapi()["info"]
+    assert info["title"] == "Macrostrat API v3"
+    assert "in development" in info["description"]

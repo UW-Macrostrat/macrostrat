@@ -49,7 +49,11 @@ async def get_tile(
             **params,
         )
         lines_ = await run_layer_query(
-            con, "lines", compilation=V(compilation_name + ".lines"), **params
+            con,
+            "lines",
+            compilation=V(compilation_name + ".lines"),
+            oriented_lines=compilation == MapCompilation.Maps,
+            **params,
         )
     return VectorTileResponse(units_, lines_)
 

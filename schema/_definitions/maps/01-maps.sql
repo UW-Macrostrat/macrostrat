@@ -73,9 +73,6 @@ CREATE TABLE maps.sources (
   feature_url_template text
     CONSTRAINT sources_feature_url_template_has_orig_id
     CHECK (strpos(feature_url_template, '{orig_id}') > 0),
-  line_direction text NOT NULL DEFAULT 'unknown'
-    CONSTRAINT sources_line_direction_valid
-    CHECK (line_direction IN ('unknown', 'unreliable', 'left-hand', 'right-hand')),
   CONSTRAINT sources_not_self_superseding CHECK (superseded_by <> source_id),
   -- Kebab-case; table names derive from it with underscores (map_utils.slugs)
   CONSTRAINT sources_slug_kebab CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
@@ -85,9 +82,11 @@ CREATE INDEX sources_superseded_by_idx ON maps.sources USING btree (superseded_b
 
 COMMENT ON COLUMN maps.sources.slug IS 'Unique identifier for each Macrostrat source';
 
-COMMENT ON COLUMN maps.sources.line_direction IS
-  'Side of its lines, relative to digitizing direction, that one-sided decorations '
-  '(thrust teeth) fall on; unreliable where the map is inconsistent';
+COMMENT ON COLUMN maps.sources.lines_oriented IS
+  'Whether one-sided decorations (thrust teeth, normal-fault ticks) belong on the '
+  'right of its lines'' digitizing direction, the GeMS right-hand rule. False where '
+  'the map is inconsistent, null where unknown. Maps digitized the other way have '
+  'their lines reversed.';
 
 COMMENT ON COLUMN maps.sources.is_served IS
   'Whether this source may be requested by name (tiles, API). A source that is '
