@@ -6,7 +6,16 @@ from fastapi import APIRouter
 from fastapi.openapi.docs import get_redoc_html
 from fastapi.responses import HTMLResponse
 
-TITLE = "Macrostrat API"
+TITLE = "Macrostrat API v3"
+# The tile server's address serves this page too, hence the pointer for tiles.
+DESCRIPTION = """
+> **API v3 is in development and will continue to change.** Routes and responses may be
+> altered or removed without notice. For published work and applications, use
+> [API v2](https://macrostrat.org/api/v2).
+
+[Data services](https://macrostrat.org/docs/data-services) describes Macrostrat's public
+API and map tiles.
+"""
 SCALAR_VERSION = "1.87.1"
 SCALAR_URL = (
     "https://cdn.jsdelivr.net/npm/@scalar/api-reference"

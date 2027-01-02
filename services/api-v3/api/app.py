@@ -1,4 +1,5 @@
 from contextlib import AsyncExitStack, asynccontextmanager
+from os import environ
 
 import dotenv
 import uvicorn
@@ -7,6 +8,7 @@ from sqlalchemy.engine import make_url
 from starlette_cramjam.middleware import CompressionMiddleware
 
 from api.cors import CREDENTIALED_ORIGINS, TwoTierCORSMiddleware
+from api.docs import DESCRIPTION, TITLE
 from api.docs import router as docs_router
 from api.forwarded_prefix import ForwardedPrefix
 from api.profiles import Profile, ProfileGuard, active_profiles
@@ -83,6 +85,9 @@ def _asyncpg_url(url: str) -> str:
 # No fixed `root_path`: the prefix differs per address (see `ForwardedPrefix`).
 # The relative server and docs URLs resolve under whichever prefix is served.
 app = FastAPI(
+    title=TITLE,
+    description=DESCRIPTION,
+    version=environ.get("MACROSTRAT_VERSION") or "development",
     lifespan=lifespan,
     servers=[{"url": "./"}],
     # Else the first request's prefix is added to the cached spec for every host.
