@@ -45,7 +45,7 @@ from ..utils.map_info import (
 from .geometry import create_bounds
 from .insert import copy_to_maps, remove
 from .legend_lookup import legend_lookup
-from .lookup import make_lookup
+from .lookup import make_lookup, update_source_stats
 from .status import processing_status
 
 cli = IngestionCLI(
@@ -499,6 +499,17 @@ def lookup(maps: MapSelector, exclude: MapExclude = None, state: MapState = None
     for_each_map(maps, partial(lookup_combined, db), exclude=exclude, state=state)
 
 
+@cli.command(name="stats", rich_help_panel="Utils")
+def stats(maps: MapSelector, exclude: MapExclude = None, state: MapState = None):
+    """Recount the features and area of the selected maps, without the rest of `lookup`."""
+    db = get_database()
+
+    def _stats(source: MapInfo):
+        update_source_stats(db, source.id)
+
+    for_each_map(maps, _stats, exclude=exclude, state=state)
+
+
 def lookup_combined(db, source: MapInfo):
     """Refresh the lookup tables for one map source."""
     # Note: merges the v1 lookup and legend-lookup commands
@@ -535,8 +546,15 @@ def set_finalized(map: MapInfo):
     Set a map source as finalized
     """
     db = get_database()
+    # An undated map that is already finalized stays undated: its date is unknown.
     db.run_query(
-        "UPDATE maps.sources SET is_finalized = TRUE WHERE source_id = :map_id",
+        """
+        UPDATE maps.sources
+        SET is_finalized = true,
+            date_finalized = coalesce(date_finalized, now())
+        WHERE source_id = :map_id
+          AND is_finalized IS NOT TRUE
+        """,
         dict(map_id=map.id),
     )
     db.session.commit()

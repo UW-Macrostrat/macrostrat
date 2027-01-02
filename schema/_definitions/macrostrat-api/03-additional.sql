@@ -139,9 +139,9 @@ CREATE VIEW macrostrat_api.legend AS
     l.all_lith_types,
     l.all_lith_classes,
     l.area,
-    json_agg(ll.liths) AS liths
+    COALESCE(json_agg(ll.liths) FILTER (WHERE (ll.liths IS NOT NULL)), '[]'::json) AS liths
    FROM (maps.legend l
-     JOIN legend_liths2 ll USING (legend_id))
+     LEFT JOIN legend_liths2 ll USING (legend_id))
   GROUP BY l.legend_id;
 
 CREATE VIEW macrostrat_api.legend_liths AS
