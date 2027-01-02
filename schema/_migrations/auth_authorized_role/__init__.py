@@ -1,6 +1,6 @@
 """Add the `authorized` tier between `user` and `admin`.
 
-See `Feature areas/Authentication and authorization.md` in the workbench.
+See `Feature areas/Infrastructure/Authentication and authorization.md` in the workbench.
 """
 
 from macrostrat.database import Database
